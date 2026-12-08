@@ -114,10 +114,13 @@ jobs:
                 README.md voice tools dist/vcpd_vc/
           cd dist && zip -qr "VCPD_1984_VC_${GITHUB_REF_NAME//\//-}.zip" vcpd_vc
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload the zip (kept 7 days)
+        uses: actions/upload-artifact@v4
+        continue-on-error: true      # a full storage quota shouldn't fail the build
         with:
           name: VCPD_1984_VC
           path: dist/*.zip
+          retention-days: 7
 
       - name: Release (when you push a tag like v0.8)
         if: startsWith(github.ref, 'refs/tags/v')
