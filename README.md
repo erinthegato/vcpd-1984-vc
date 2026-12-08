@@ -7,7 +7,7 @@ an in-car MDT and a radio.
 
 Everything here edits **your own** Vice City data files on the PC. Nothing from
 the game is included. UMDGen isn't needed: the game data is a plain folder
-(`ux0:data/gtavc`).
+(`ux0:data/rt/gtavc`).
 
 ## Install (one click)
 
@@ -18,7 +18,7 @@ GTA Vice City).
 1. **Double-click `INSTALL.bat`.**
 2. The first time only, drag your PC's `gtavc` folder into the window and
    press Enter. Optional: connect the Vita in VitaShell (USB) and drag the
-   Vita's `gtavc` folder in too (e.g. `E:\reData\gtavc`), so the files are
+   Vita's `gtavc` folder in too (e.g. `E:\data\rt\gtavc`), so the files are
    copied over for you. Otherwise press Enter.
 3. Start a **new game** on the Vita and press **L + Up** on foot.
 
@@ -55,7 +55,7 @@ voice off in the SETTINGS block: `$VP_VOICEON = 0`.
 
 ## Manual install (if you'd rather do it by hand)
 
-1. **Copy the game folder to your PC.** In VitaShell, copy `ux0:data/gtavc` to the PC.
+1. **Copy the game folder to your PC.** In VitaShell, copy `ux0:data/rt/gtavc` to the PC.
    Work on that copy.
 2. **Check it:**
    `python vc_modkit.py check C:\vita\gtavc`

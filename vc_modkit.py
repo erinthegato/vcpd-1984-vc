@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VC Modkit - mod helper for GTA Vice City data on the PS Vita (ux0:data/gtavc).
+VC Modkit - mod helper for GTA Vice City data on the PS Vita (ux0:data/rt/gtavc).
 
 Work on a COPY of your gtavc folder on the PC, then copy changed files back
 to the Vita with VitaShell. No UMDGen needed: the files are plain folders.

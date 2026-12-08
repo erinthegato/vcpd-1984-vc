@@ -362,7 +362,7 @@ def main():
     if "VITA_FOLDER" not in cfg:
         cfg["VITA_FOLDER"] = ask_path(
             "\nOptional: connect your Vita by USB in VitaShell and drag the Vita's gtavc folder here\n"
-            "(e.g. E:\\reData\\gtavc) so I copy the files over. Or just press Enter to skip.",
+            "(e.g. E:\\data\\rt\\gtavc) so I copy the files over. Or just press Enter to skip.",
             optional=True)
     save_config(cfg)
 
