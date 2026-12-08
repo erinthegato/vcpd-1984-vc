@@ -18,6 +18,7 @@ VP_LKR0 = Loadout:
 VP_LKR1 = Body armour:
 VP_LKR2 = Vehicle:
 VP_LKR3 = Police uniform:
+VP_LKR4 = Partner:
 VP_LKV0 = Patrol (nightstick + pistol)
 VP_LKV1 = Shotgun
 VP_LKV2 = SMG

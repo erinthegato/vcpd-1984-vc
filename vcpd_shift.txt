@@ -74,6 +74,7 @@ $VP_SUSOK = 0
 $VP_SCAROK = 0
 $VP_BLIPOK = 0
 $VP_PFOLLOW = 0
+$VP_PARTNEROK = 0
 $VP_PLATE = 0
 $VP_ENDSHIFT = 0
 $VP_ARRESTS = 0
@@ -172,6 +173,7 @@ print_with_number_now 'VP_DBG' 5 2000 1
 wait 600
 :VP_DBG_5
 $VP_CAR = create_car $VP_CARMODEL $VP_X $VP_Y $VP_Z
+lock_car_doors $VP_CAR 1          // unlocked (script cars can start locked)
 $VP_CAROK = 1
 if
   $VP_DEBUG == 1
@@ -179,10 +181,15 @@ jf @VP_DBG_6
 print_with_number_now 'VP_DBG' 6 2000 1
 wait 600
 :VP_DBG_6
-// partner: created on foot next to the cruiser, then gets in by themselves
+// partner (locker room: on/off): created on foot next to the cruiser,
+// then gets in by themselves
+if
+  $VP_LKPART == 0
+jf @VP_DBG_62
 $VP_X2, $VP_Y2, $VP_Z2 = get_offset_from_car_in_world_coords $VP_CAR 3.0 0.0 0.0
 $VP_PARTNER = create_char $VP_COPPT #COP $VP_X2 $VP_Y2 $VP_Z2
 $VP_PARTNEROK = 1
+$VP_PFOLLOW = 0
 if
   $VP_DEBUG == 1
 jf @VP_DBG_61
@@ -205,7 +212,11 @@ wait 600
 // loadout from the locker room: everyone gets nightstick + pistol
 give_weapon_to_char $VP_ME 4 1
 give_weapon_to_char $VP_ME 17 120
+if
+  $VP_PARTNEROK == 1
+jf @VP_KIT_1
 give_weapon_to_char $VP_PARTNER 17 200
+:VP_KIT_1
 if
   $VP_LKLOAD == 1
 jf @VP_KIT_2
@@ -274,8 +285,14 @@ jf @VP_DBG_L2
 gosub @VP_DBGSTEP11
 :VP_DBG_L2
 gosub @VP_UNIT_TICK
+$VP_DBGV = 111
+gosub @VP_DBGNUM
 gosub @VP_PRISON_TICK
+$VP_DBGV = 112
+gosub @VP_DBGNUM
 gosub @VP_CAR_TICK
+$VP_DBGV = 113
+gosub @VP_DBGNUM
 if
   $VP_DBGLOOP == 1
 jf @VP_DBG_L3
@@ -430,24 +447,51 @@ return
 if
   $VP_PFOLLOW == 0
 jf @VP_PARTNER_3
-// you got out: partner follows you
+// you're on foot: partner walks after you (checked every 1.5 s, no
+// "leader" AI - that crashed on the Vita build)
 if
   not is_char_in_any_car $VP_ME
 jf @VP_RET
-set_player_as_leader $VP_PARTNER $PLAYER_CHAR
 $VP_PFOLLOW = 1
+$VP_PFT = 0
 return
 
 :VP_PARTNER_3
 // you got back in the cruiser: partner gets in too
 if
   $VP_CAROK == 1
-jf @VP_RET
+jf @VP_PARTNER_4
 if
   is_char_in_car $VP_ME $VP_CAR
-jf @VP_RET
+jf @VP_PARTNER_4
 set_char_obj_enter_car_as_passenger $VP_PARTNER $VP_CAR
 $VP_PFOLLOW = 0
+return
+:VP_PARTNER_4
+// still on foot: every 1.5 s, walk (or run if far) to you when over 4 m away
+if
+  $VP_NOW > $VP_PFT
+jf @VP_RET
+$VP_PFT = $VP_NOW
+$VP_PFT += 1500
+if
+  is_char_in_any_car $VP_PARTNER
+jf @VP_PARTNER_5
+return
+:VP_PARTNER_5
+$VP_X3, $VP_Y3, $VP_Z2 = get_char_coordinates $VP_ME
+$VP_X2, $VP_Y2, $VP_Z2 = get_char_coordinates $VP_PARTNER
+$VP_DIST = get_distance_between_coords_2d $VP_X2 $VP_Y2 $VP_X3 $VP_Y3
+if
+  $VP_DIST > 4.0
+jf @VP_RET
+if
+  $VP_DIST > 15.0
+jf @VP_PARTNER_6
+set_char_obj_run_to_coord $VP_PARTNER $VP_X3 $VP_Y3
+return
+:VP_PARTNER_6
+set_char_obj_goto_coord_on_foot $VP_PARTNER $VP_X3 $VP_Y3
 return
 
 :VP_RET
@@ -3127,6 +3171,7 @@ jf @VP_LOAD5
 $VP_X, $VP_Y, $VP_Z = get_offset_from_char_in_world_coords $VP_ME 0.0 -25.0 0.0
 $VP_X, $VP_Y, $VP_Z = get_closest_car_node $VP_X $VP_Y $VP_Z
 $VP_CAR = create_car $VP_CARMODEL $VP_X $VP_Y $VP_Z
+lock_car_doors $VP_CAR 1          // unlocked (script cars can start locked)
 mark_model_as_no_longer_needed $VP_CARMODEL
 $VP_CAROK = 1
 $VP_SIREN = 0
@@ -3152,6 +3197,16 @@ jf @VP_RET
 :VP_CT_CLEAR
 remove_blip $VP_CBLIP
 $VP_CBLIPOK = 0
+return
+
+// Debug step $VP_DBGV, only on the first pass of the patrol loop
+:VP_DBGNUM
+if and
+  $VP_DEBUG == 1
+  $VP_DBGLOOP == 1
+jf @VP_RET
+print_with_number_now 'VP_DBG' $VP_DBGV 2000 1
+wait 600
 return
 
 // Debug steps 10-12 (first pass of the patrol loop)
@@ -3271,10 +3326,12 @@ return
 //  change it, Cross = start the shift, Circle = standard kit.
 //  Your choice is remembered for the next shift.
 //  Rows: 0 loadout (patrol / shotgun / SMG), 1 body armour (off / on),
-//        2 vehicle (patrol car / unmarked), 3 police uniform (off / on)
+//        2 vehicle (patrol car / unmarked), 3 police uniform (off / on),
+//        4 partner (on / off)
 // ---------------------------------------------------------------------
 :VP_LOCKER
 $VP_LKROW = 0
+set_player_control $PLAYER_CHAR 0     // stand still while choosing
 print_help_forever 'VP_LKH'
 use_text_commands 1
 gosub @VP_WAITRELEASE
@@ -3290,7 +3347,7 @@ jf @VP_LK_K2
 gosub @VP_WAITRELEASE
 $VP_LKROW += 1
 if
-  $VP_LKROW > 3
+  $VP_LKROW > 4
 jf @VP_LK_KEYS
 $VP_LKROW = 0
 jump @VP_LK_KEYS
@@ -3303,7 +3360,7 @@ $VP_LKROW -= 1
 if
   $VP_LKROW < 0
 jf @VP_LK_KEYS
-$VP_LKROW = 3
+$VP_LKROW = 4
 jump @VP_LK_KEYS
 :VP_LK_K3
 if or
@@ -3342,11 +3399,21 @@ jf @VP_LK_KEYS
 $VP_LKVEH = 0
 jump @VP_LK_KEYS
 :VP_LK_C3
+if
+  $VP_LKROW == 3
+jf @VP_LK_C4
 $VP_LKUNI += 1
 if
   $VP_LKUNI > 1
 jf @VP_LK_KEYS
 $VP_LKUNI = 0
+jump @VP_LK_KEYS
+:VP_LK_C4
+$VP_LKPART += 1
+if
+  $VP_LKPART > 1
+jf @VP_LK_KEYS
+$VP_LKPART = 0
 jump @VP_LK_KEYS
 :VP_LK_K4
 if
@@ -3357,6 +3424,7 @@ $VP_LKLOAD = 0
 $VP_LKARM = 0
 $VP_LKVEH = 0
 $VP_LKUNI = 0
+$VP_LKPART = 0
 jump @VP_LK_DONE
 :VP_LK_K5
 if
@@ -3366,6 +3434,7 @@ jf @VP_LK_KEYS
 gosub @VP_WAITRELEASE
 use_text_commands 0
 clear_help
+set_player_control $PLAYER_CHAR 1
 // police uniform: the game's own outfit change (PLAYER6 = the cop
 // uniform the story gives you), done the way the game does it
 if
@@ -3421,10 +3490,23 @@ $VP_LKKEY = $VP_LKVEH
 $VP_LKKEY += 5
 jump @VP_LKD_VAL
 :VP_LKD_4
+if
+  $VP_LKSEL == 3
+jf @VP_LKD_5
 display_text 40.0 $VP_TY 'VP_LKR3'
 gosub @VP_TXTSTYLE
 $VP_LKKEY = $VP_LKUNI
 $VP_LKKEY += 3
+jump @VP_LKD_VAL
+:VP_LKD_5
+// partner: 0 = with partner (On), 1 = alone (Off)
+display_text 40.0 $VP_TY 'VP_LKR4'
+gosub @VP_TXTSTYLE
+$VP_LKKEY = 4
+if
+  $VP_LKPART == 1
+jf @VP_LKD_VAL
+$VP_LKKEY = 3
 :VP_LKD_VAL
 // values: 0 patrol, 1 shotgun, 2 SMG, 3 off, 4 on, 5 patrol car, 6 unmarked
 if
@@ -3473,7 +3555,7 @@ display_text 230.0 $VP_TY 'VP_LKV6'
 $VP_TY += 24.0
 $VP_LKSEL += 1
 if
-  $VP_LKSEL > 3
+  $VP_LKSEL > 4
 jf @VP_LKD_ROW
 return
 

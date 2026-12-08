@@ -1,4 +1,4 @@
-# VCPD 1984 for GTA Vice City (Vita) — v0.11.1
+# VCPD 1984 for GTA Vice City (Vita) — v0.11.2
 
 A realistic police patrol mod for the Vice City PC game data, played on the Vita.
 You clock in, get a cruiser and a partner, take dispatched calls, run traffic
@@ -439,6 +439,13 @@ that dying or getting busted on duty ends it cleanly, the button mapping of
 your build, and that the
 model names `#HMYST`, `#STALLION`, `#MEDIC`, `#ENFORCER`, `#SWAT`, `#POLMAV`
 exist in your `data` files, and that `get_random_car_of_type_in_area` with model -1 picks any car.
+
+## Changes in v0.11.2 (old saves keep working)
+- Locker room: you can't walk around while choosing; new row **Partner: On/Off**.
+- The cruiser is unlocked when it spawns (it could start locked).
+- Crash after debug step 11: the partner no longer uses the game's "leader"
+  follow AI; they walk or run after you every 1.5 s instead. New debug steps
+  111, 112, 113 between steps 11 and 12.
 
 ## Changes in v0.11.1
 - **Station markers that show on the Vita:** the old door marker didn't draw on this

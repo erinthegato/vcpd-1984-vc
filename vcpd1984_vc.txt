@@ -1,6 +1,6 @@
 // =====================================================================
 //  VCPD 1984 for GTA Vice City (PC data, runs on the Vita reVC build)
-//  v0.11.1 - needs SANNY BUILDER 4, edit mode: GTA Vice City
+//  v0.11.2 - needs SANNY BUILDER 4, edit mode: GTA Vice City
 //  Written in Sanny 4 command syntax; every command was checked against
 //  Sanny's own VC command library (name, inputs, outputs, order).
 //
@@ -63,7 +63,7 @@ int $VP_CPAY, $VP_CONVSTRONG, $VP_CONVWEAK, $VP_PAYCONV, $VP_STRONG, $VP_ARMED, 
 int $VP_STNONLY, $VP_ATSTN, $VP_SB1, $VP_SB2, $VP_SB3, $VP_SB4, $VP_HOOKMIS, $VP_HOOKT
 int $VP_ISLANDS, $VP_SETUPV, $VP_LKSEL, $VP_LKLOAD, $VP_LKARM, $VP_LKVEH, $VP_LKUNI, $VP_UNIOK
 int $VP_CARMODEL, $VP_LKROW, $VP_LKVAL, $VP_LKKEY
-int $VP_I001, $VP_I002, $VP_I003, $VP_I004, $VP_I005, $VP_I006, $VP_I007, $VP_I008
+int $VP_LKPART, $VP_PFT, $VP_DBGV, $VP_I004, $VP_I005, $VP_I006, $VP_I007, $VP_I008
 int $VP_I009, $VP_I010, $VP_I011, $VP_I012, $VP_I013, $VP_I014, $VP_I015, $VP_I016
 int $VP_I017, $VP_I018, $VP_I019, $VP_I020, $VP_I021, $VP_I022, $VP_I023, $VP_I024
 int $VP_I025, $VP_I026, $VP_I027, $VP_I028, $VP_I029, $VP_I030, $VP_I031, $VP_I032
@@ -410,8 +410,8 @@ $VP_LKARM = $VP_LKVEH
 $VP_LKUNI = $VP_UNIOK
 $VP_CARMODEL = $VP_LKROW
 $VP_LKVAL = $VP_LKKEY
-$VP_I001 = $VP_I002
-$VP_I003 = $VP_I004
+$VP_LKPART = $VP_PFT
+$VP_DBGV = $VP_I004
 $VP_I005 = $VP_I006
 $VP_I007 = $VP_I008
 $VP_I009 = $VP_I010
