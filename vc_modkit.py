@@ -396,7 +396,8 @@ def save_compat(old, new):
         main_size = struct.unpack("<i", d[seg3 + 8:seg3 + 12])[0]
         count = struct.unpack("<h", d[seg3 + 16:seg3 + 18])[0]
         code = seg3 + 20 + 4 * count
-        return var_end, d[var_end:seg3], count, main_size, d[code:main_size]
+        # model list: skip the segment's own jump (its target moves with the variables)
+        return var_end, d[var_end + 8:seg3], count, main_size, d[code:main_size]
 
     va, ma, ca, sa, ka = parts(a)
     vb, mb, cb, sb, kb = parts(b)
