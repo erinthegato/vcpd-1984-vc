@@ -1,6 +1,6 @@
 // =====================================================================
 //  VCPD 1984 for GTA Vice City (PC data, runs on the Vita reVC build)
-//  v0.7.1 - needs SANNY BUILDER 4, edit mode: GTA Vice City
+//  v0.7.2 - needs SANNY BUILDER 4, edit mode: GTA Vice City
 //  Written in Sanny 4 command syntax; every command was checked against
 //  Sanny's own VC command library (name, inputs, outputs, order).
 //
