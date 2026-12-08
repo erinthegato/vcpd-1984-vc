@@ -1,4 +1,4 @@
-# VCPD 1984 for GTA Vice City (Vita) — v0.11
+# VCPD 1984 for GTA Vice City (Vita) — v0.11.1
 
 A realistic police patrol mod for the Vice City PC game data, played on the Vita.
 You clock in, get a cruiser and a partner, take dispatched calls, run traffic
@@ -145,7 +145,7 @@ flowchart LR
 
 | Button | What it does |
 | --- | --- |
-| L + Up (on foot, off duty, in the marker at a police station) | Start your shift. That station is where you book prisoners |
+| L + Up (on foot, off duty, within 8 m of the yellow light at a police station door) | Start your shift. That station is where you book prisoners |
 | L + Up (in your cruiser) | MDT. Left/Right = page, Circle = close |
 | L + Down | Radio. Up/Down = pick, Cross = send, Circle = close |
 | L + Square (in your cruiser) | Lights and siren on/off |
@@ -439,6 +439,13 @@ that dying or getting busted on duty ends it cleanly, the button mapping of
 your build, and that the
 model names `#HMYST`, `#STALLION`, `#MEDIC`, `#ENFORCER`, `#SWAT`, `#POLMAV`
 exist in your `data` files, and that `get_random_car_of_type_in_area` with model -1 picks any car.
+
+## Changes in v0.11.1
+- **Station markers that show on the Vita:** the old door marker didn't draw on this
+  build, and its 3 m area was easy to miss. Now each station has a floating arrow
+  (on the blue blip) and a yellow light at the door; anywhere within 8 m of it counts.
+  L + Up away from a station says how many metres the nearest one is.
+- This changes the frozen loader, so it **needs one more new game**.
 
 ## Changes in v0.11
 - **This update needs a new game; future updates usually won't.** MAIN is

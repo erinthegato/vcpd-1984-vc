@@ -1,6 +1,6 @@
 // =====================================================================
 //  VCPD 1984 for GTA Vice City (PC data, runs on the Vita reVC build)
-//  v0.11 - needs SANNY BUILDER 4, edit mode: GTA Vice City
+//  v0.11.1 - needs SANNY BUILDER 4, edit mode: GTA Vice City
 //  Written in Sanny 4 command syntax; every command was checked against
 //  Sanny's own VC command library (name, inputs, outputs, order).
 //
@@ -140,17 +140,18 @@ $VP_HOOKT = get_game_timer
 $VP_HOOKT += 15000        // ...15 s after a new game starts
 
 // Police stations (the game's own "busted" restart points): light blue radar blips
+// plus the floating arrow above each one (blip display 3 = both)
 $VP_SB1 = add_blip_for_coord 508.9 506.8 10.3   // Vice Point
-change_blip_display $VP_SB1 2
+change_blip_display $VP_SB1 3
 change_blip_colour $VP_SB1 2
 $VP_SB2 = add_blip_for_coord 398.8 -469.7 10.7   // Washington Beach
-change_blip_display $VP_SB2 2
+change_blip_display $VP_SB2 3
 change_blip_colour $VP_SB2 2
 $VP_SB3 = add_blip_for_coord -659.5 760.4 10.5   // Downtown
-change_blip_display $VP_SB3 2
+change_blip_display $VP_SB3 3
 change_blip_colour $VP_SB3 2
 $VP_SB4 = add_blip_for_coord -871.9 -682.3 10.2   // Little Havana
-change_blip_display $VP_SB4 2
+change_blip_display $VP_SB4 3
 change_blip_colour $VP_SB4 2
 
 // ---------------------------------------------------------------------
@@ -237,28 +238,48 @@ load_and_launch_mission_internal 1@
 jump @VP_IDLE
 
 :VP_STN_0
-// at a police station? (also draws the marker at each station door)
+// Police stations: a yellow light at each door (drawn every frame) and the
+// distance to the nearest one. Within 8 m of the door = at the station.
+$VP_X, $VP_Y, $VP_Z = get_char_coordinates $VP_ME
 $VP_ATSTN = 0
+$VP_UDIST = 99999.0
+draw_corona 508.9 506.8 11.3 1.5 6 0 255 200 0
+$VP_DIST = get_distance_between_coords_2d $VP_X $VP_Y 508.9 506.8
 if
-  locate_char_on_foot_3d $VP_ME 508.9 506.8 10.3 3.0 3.0 2.0 1
+  $VP_DIST < $VP_UDIST
 jf @VP_STN_1
-$VP_ATSTN = 1
+$VP_UDIST = $VP_DIST
+$VP_TH = 1
 :VP_STN_1
+draw_corona 398.8 -469.7 11.7 1.5 6 0 255 200 0
+$VP_DIST = get_distance_between_coords_2d $VP_X $VP_Y 398.8 -469.7
 if
-  locate_char_on_foot_3d $VP_ME 398.8 -469.7 10.7 3.0 3.0 2.0 1
+  $VP_DIST < $VP_UDIST
 jf @VP_STN_2
-$VP_ATSTN = 2
+$VP_UDIST = $VP_DIST
+$VP_TH = 2
 :VP_STN_2
+draw_corona -659.5 760.4 11.5 1.5 6 0 255 200 0
+$VP_DIST = get_distance_between_coords_2d $VP_X $VP_Y -659.5 760.4
 if
-  locate_char_on_foot_3d $VP_ME -659.5 760.4 10.5 3.0 3.0 2.0 1
+  $VP_DIST < $VP_UDIST
 jf @VP_STN_3
-$VP_ATSTN = 3
+$VP_UDIST = $VP_DIST
+$VP_TH = 3
 :VP_STN_3
+draw_corona -871.9 -682.3 11.2 1.5 6 0 255 200 0
+$VP_DIST = get_distance_between_coords_2d $VP_X $VP_Y -871.9 -682.3
 if
-  locate_char_on_foot_3d $VP_ME -871.9 -682.3 10.2 3.0 3.0 2.0 1
+  $VP_DIST < $VP_UDIST
 jf @VP_STN_4
-$VP_ATSTN = 4
+$VP_UDIST = $VP_DIST
+$VP_TH = 4
 :VP_STN_4
+if
+  $VP_UDIST < 8.0
+jf @VP_STN_5
+$VP_ATSTN = $VP_TH
+:VP_STN_5
 if and
   is_button_pressed 0 4
   is_button_pressed 0 8
@@ -276,7 +297,8 @@ $VP_STX, $VP_STY, $VP_STZ = get_char_coordinates $VP_ME
 $VP_STSET = 1
 jump @VP_IDLE_REL
 :VP_IDLE_NOSTN
-print_now 'VP_GOST' 4000 1
+cset_var_int_to_var_float $VP_R $VP_UDIST   // metres, as a whole number
+print_with_number_now 'VP_GOSN' $VP_R 4000 1
 :VP_IDLE_NREL
 wait 0
 if
