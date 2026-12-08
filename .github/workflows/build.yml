@@ -109,7 +109,7 @@ jobs:
                   param($m) if ($ids.ContainsKey($m.Groups[1].Value)) { "$($ids[$m.Groups[1].Value])" } else { "1" } })
               if ($changed -and $f -eq "vcpd_shift.txt") {
                 # a typical update: a setting changed and some new code in the shift mission
-                $text = $text.Replace('$VP_FIRSTCALL = 30000', "`$VP_FIRSTCALL = 20000`n`$VP_CALLMIN = 40000`n`$VP_I001 = 1")
+                $text = $text.Replace('$VP_FIRSTCALL = 30000', "`$VP_FIRSTCALL = 20000`n`$VP_CALLMIN = 40000`n`$VP_I400 = 1")
               }
               Set-Content "$dir/$f" $text -NoNewline
             }
