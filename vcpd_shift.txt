@@ -22,10 +22,52 @@ $ONMISSION = 0
 mission_has_finished
 terminate_this_script
 
+// =====================================================================
+//  SETTINGS - change these numbers to tune the mod, then reinstall.
+//  Times are in milliseconds (1000 = 1 second). Chances are 0-100 (%).
+//  They're applied at the start and end of every shift, so your saved
+//  game keeps working (no new game needed).
+// =====================================================================
+:VP_SETTINGS
+$VP_FIRSTCALL = 30000     // first call after clocking in
+$VP_CALLMIN = 45000       // gap between calls: at least...
+$VP_CALLMAX = 90000       // ...and at most
+$VP_STOPTIME = 3000       // follow this long (lights on, within 14 m) to pull a car over
+$VP_FLEEP = 15            // % of drivers who run instead of stopping
+$VP_WARRANTP = 25         // % of people with an active warrant
+$VP_DRUNKP = 80           // % of DUI drivers over the limit
+$VP_SPOOKP = 35           // % chance lighting a car up from 40-90 m makes it run
+$VP_GIVEUPP = 60          // % of drivers who give up when their car is disabled
+$VP_DISHP = 400           // car health below this = disabled (a new car is 1000)
+$VP_TIXSHARE = 50         // pay: your % of each ticket's fine (fines: $25-$200)
+$VP_PAYFEL = 100          // pay: felony stop
+$VP_PAYARR = 100          // pay: arrest
+$VP_PAYBOOK = 150         // pay: prisoner booked
+$VP_PAYDOWN = 100         // pay: armed suspect down
+$VP_PAYCREW = 300         // pay: whole robbery crew down
+$VP_PAYPIT = 50           // pay: pursuit ended by disabling the car
+$VP_VOICEON = 1           // dispatch voice: 1 = on, 0 = off (text only)
+$VP_DEBUG = 1             // 1 = show numbered steps when a shift starts (for finding crashes)
+$VP_PUNIT1T = 8000        // first extra unit joins a pursuit after this long
+$VP_PUNIT2T = 30000       // second extra unit joins after this long
+$VP_CONSENTP = 60         // % who agree to a search without probable cause
+$VP_DRUGP = 15            // % carrying drugs
+$VP_GUNP = 8              // % carrying an illegal weapon
+$VP_PEDFLEEP = 10         // % of people stopped on foot who run
+$VP_RBP = 50              // % of drivers who stop at a roadblock (the rest ram through)
+$VP_STNONLY = 1           // 1 = clock in only at a police station (blue blips), 0 = anywhere
+$VP_COPPT = 4             // ped type for officers the mod creates: 4 = safe (Vita build crashed
+                          // creating type 6), 6 = the game's own police AI (try if you like)
+$VP_CONVSTRONG = 90       // court: % of strong cases that end in a conviction
+$VP_CONVWEAK = 45         // court: % of weak cases that end in a conviction
+$VP_PAYCONV = 75          // pay: each conviction (paid at the end of the shift)
+return
+
 // ---------------------------------------------------------------------
 //  SHIFT START: cruiser, partner, loadout
 // ---------------------------------------------------------------------
 :VP_SHIFT
+gosub @VP_SETTINGS
 $VP_CALL = 0
 $VP_UACTIVE = 0
 $VP_SUSOK = 0
@@ -76,19 +118,37 @@ jf @VP_DBG_2
 print_with_number_now 'VP_DBG' 2 2000 1
 wait 600
 :VP_DBG_2
+gosub @VP_LOCKER
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_64
+print_with_number_now 'VP_DBG' 64 2000 1
+wait 600
+:VP_DBG_64
 
-request_model #POLICE
+// cruiser: patrol car or the unmarked Vice Squad Cheetah
+$VP_CARMODEL = #POLICE
+if
+  $VP_LKVEH == 1
+jf @VP_LOAD0
+$VP_CARMODEL = #VICECHEE
+:VP_LOAD0
+request_model $VP_CARMODEL
 request_model #COP
 request_model #COLT45
 request_model #NITESTICK
+request_model #CHROMEGUN
+request_model #MP5LNG
 load_all_models_now
 :VP_LOAD1
 wait 0
 if and
-  has_model_loaded #POLICE
+  has_model_loaded $VP_CARMODEL
   has_model_loaded #COP
   has_model_loaded #COLT45
   has_model_loaded #NITESTICK
+  has_model_loaded #CHROMEGUN
+  has_model_loaded #MP5LNG
 jf @VP_LOAD1
 if
   $VP_DEBUG == 1
@@ -111,7 +171,7 @@ jf @VP_DBG_5
 print_with_number_now 'VP_DBG' 5 2000 1
 wait 600
 :VP_DBG_5
-$VP_CAR = create_car #POLICE $VP_X $VP_Y $VP_Z
+$VP_CAR = create_car $VP_CARMODEL $VP_X $VP_Y $VP_Z
 $VP_CAROK = 1
 if
   $VP_DEBUG == 1
@@ -142,19 +202,37 @@ jf @VP_DBG_7
 print_with_number_now 'VP_DBG' 7 2000 1
 wait 600
 :VP_DBG_7
+// loadout from the locker room: everyone gets nightstick + pistol
 give_weapon_to_char $VP_ME 4 1
 give_weapon_to_char $VP_ME 17 120
 give_weapon_to_char $VP_PARTNER 17 200
+if
+  $VP_LKLOAD == 1
+jf @VP_KIT_2
+give_weapon_to_char $VP_ME 19 40          // pump shotgun
+:VP_KIT_2
+if
+  $VP_LKLOAD == 2
+jf @VP_KIT_3
+give_weapon_to_char $VP_ME 25 240         // MP5
+:VP_KIT_3
+if
+  $VP_LKARM == 1
+jf @VP_KIT_4
+add_armour_to_char $VP_ME 100
+:VP_KIT_4
 if
   $VP_DEBUG == 1
 jf @VP_DBG_8
 print_with_number_now 'VP_DBG' 8 2000 1
 wait 600
 :VP_DBG_8
-mark_model_as_no_longer_needed #POLICE
+mark_model_as_no_longer_needed $VP_CARMODEL
 mark_model_as_no_longer_needed #COP
 mark_model_as_no_longer_needed #COLT45
 mark_model_as_no_longer_needed #NITESTICK
+mark_model_as_no_longer_needed #CHROMEGUN
+mark_model_as_no_longer_needed #MP5LNG
 
 print_now 'VP_ON' 6000 1
 $VP_NOW = get_game_timer
@@ -3039,17 +3117,17 @@ return
 if
   $VP_CAROK == 0
 jf @VP_NC_HAVE
-request_model #POLICE
+request_model $VP_CARMODEL
 load_all_models_now
 :VP_LOAD5
 wait 0
 if
-  has_model_loaded #POLICE
+  has_model_loaded $VP_CARMODEL
 jf @VP_LOAD5
 $VP_X, $VP_Y, $VP_Z = get_offset_from_char_in_world_coords $VP_ME 0.0 -25.0 0.0
 $VP_X, $VP_Y, $VP_Z = get_closest_car_node $VP_X $VP_Y $VP_Z
-$VP_CAR = create_car #POLICE $VP_X $VP_Y $VP_Z
-mark_model_as_no_longer_needed #POLICE
+$VP_CAR = create_car $VP_CARMODEL $VP_X $VP_Y $VP_Z
+mark_model_as_no_longer_needed $VP_CARMODEL
 $VP_CAROK = 1
 $VP_SIREN = 0
 $VP_CBLIP = add_blip_for_car $VP_CAR
@@ -3148,6 +3226,7 @@ $VP_CBLIPOK = 0
 set_max_wanted_level 6
 set_police_ignore_player $PLAYER_CHAR 0
 clear_prints
+gosub @VP_SETTINGS        // so a changed setting reaches the off-duty loop too
 
 // COURT: every arrest this shift is decided now.
 // Strong case (confirmed by a check, breath test or search): $VP_CONVSTRONG %
@@ -3184,6 +3263,218 @@ jump @VP_CO_WEAK
 $VP_CPAY = $VP_CONV
 $VP_CPAY *= $VP_PAYCONV
 add_score $PLAYER_CHAR $VP_CPAY
+return
+
+
+// ---------------------------------------------------------------------
+//  LOCKER ROOM (start of the shift): Up/Down pick a row, Left/Right
+//  change it, Cross = start the shift, Circle = standard kit.
+//  Your choice is remembered for the next shift.
+//  Rows: 0 loadout (patrol / shotgun / SMG), 1 body armour (off / on),
+//        2 vehicle (patrol car / unmarked), 3 police uniform (off / on)
+// ---------------------------------------------------------------------
+:VP_LOCKER
+$VP_LKROW = 0
+print_help_forever 'VP_LKH'
+use_text_commands 1
+gosub @VP_WAITRELEASE
+:VP_LK_KEYS
+wait 0
+gosub @VP_LK_DRAW
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_LK_DONE
+if
+  is_button_pressed 0 9
+jf @VP_LK_K2
+gosub @VP_WAITRELEASE
+$VP_LKROW += 1
+if
+  $VP_LKROW > 3
+jf @VP_LK_KEYS
+$VP_LKROW = 0
+jump @VP_LK_KEYS
+:VP_LK_K2
+if
+  is_button_pressed 0 8
+jf @VP_LK_K3
+gosub @VP_WAITRELEASE
+$VP_LKROW -= 1
+if
+  $VP_LKROW < 0
+jf @VP_LK_KEYS
+$VP_LKROW = 3
+jump @VP_LK_KEYS
+:VP_LK_K3
+if or
+  is_button_pressed 0 10
+  is_button_pressed 0 11
+jf @VP_LK_K4
+gosub @VP_WAITRELEASE
+// change the value of the picked row (Left and Right both step through)
+if
+  $VP_LKROW == 0
+jf @VP_LK_C1
+$VP_LKLOAD += 1
+if
+  $VP_LKLOAD > 2
+jf @VP_LK_KEYS
+$VP_LKLOAD = 0
+jump @VP_LK_KEYS
+:VP_LK_C1
+if
+  $VP_LKROW == 1
+jf @VP_LK_C2
+$VP_LKARM += 1
+if
+  $VP_LKARM > 1
+jf @VP_LK_KEYS
+$VP_LKARM = 0
+jump @VP_LK_KEYS
+:VP_LK_C2
+if
+  $VP_LKROW == 2
+jf @VP_LK_C3
+$VP_LKVEH += 1
+if
+  $VP_LKVEH > 1
+jf @VP_LK_KEYS
+$VP_LKVEH = 0
+jump @VP_LK_KEYS
+:VP_LK_C3
+$VP_LKUNI += 1
+if
+  $VP_LKUNI > 1
+jf @VP_LK_KEYS
+$VP_LKUNI = 0
+jump @VP_LK_KEYS
+:VP_LK_K4
+if
+  is_button_pressed 0 17
+jf @VP_LK_K5
+// Circle: standard kit
+$VP_LKLOAD = 0
+$VP_LKARM = 0
+$VP_LKVEH = 0
+$VP_LKUNI = 0
+jump @VP_LK_DONE
+:VP_LK_K5
+if
+  is_button_pressed 0 16
+jf @VP_LK_KEYS
+:VP_LK_DONE
+gosub @VP_WAITRELEASE
+use_text_commands 0
+clear_help
+// police uniform: the game's own outfit change (PLAYER6 = the cop
+// uniform the story gives you), done the way the game does it
+if
+  $VP_LKUNI == 1
+jf @VP_RET
+if
+  not is_char_dead $VP_ME
+jf @VP_RET
+undress_char $VP_ME 'PLAYER6'
+load_all_models_now
+if
+  not is_char_dead $VP_ME
+jf @VP_RET
+dress_char $VP_ME
+$VP_UNIOK = 1             // the off-duty loop changes you back after the shift
+return
+
+// Locker room text, drawn every frame: 4 rows of "name: value", the
+// picked row in yellow
+:VP_LK_DRAW
+$VP_TY = 160.0
+$VP_LKSEL = 0
+:VP_LKD_ROW
+gosub @VP_TXTSTYLE
+if
+  $VP_LKSEL == $VP_LKROW
+jf @VP_LKD_1
+set_text_colour 255 200 0 255
+:VP_LKD_1
+if
+  $VP_LKSEL == 0
+jf @VP_LKD_2
+display_text 40.0 $VP_TY 'VP_LKR0'
+gosub @VP_TXTSTYLE
+$VP_LKKEY = $VP_LKLOAD
+jump @VP_LKD_VAL
+:VP_LKD_2
+if
+  $VP_LKSEL == 1
+jf @VP_LKD_3
+display_text 40.0 $VP_TY 'VP_LKR1'
+gosub @VP_TXTSTYLE
+$VP_LKKEY = $VP_LKARM
+$VP_LKKEY += 3
+jump @VP_LKD_VAL
+:VP_LKD_3
+if
+  $VP_LKSEL == 2
+jf @VP_LKD_4
+display_text 40.0 $VP_TY 'VP_LKR2'
+gosub @VP_TXTSTYLE
+$VP_LKKEY = $VP_LKVEH
+$VP_LKKEY += 5
+jump @VP_LKD_VAL
+:VP_LKD_4
+display_text 40.0 $VP_TY 'VP_LKR3'
+gosub @VP_TXTSTYLE
+$VP_LKKEY = $VP_LKUNI
+$VP_LKKEY += 3
+:VP_LKD_VAL
+// values: 0 patrol, 1 shotgun, 2 SMG, 3 off, 4 on, 5 patrol car, 6 unmarked
+if
+  $VP_LKSEL == $VP_LKROW
+jf @VP_LKD_V0
+set_text_colour 255 200 0 255
+:VP_LKD_V0
+if
+  $VP_LKKEY == 0
+jf @VP_LKD_V1
+display_text 230.0 $VP_TY 'VP_LKV0'
+jump @VP_LKD_NEXT
+:VP_LKD_V1
+if
+  $VP_LKKEY == 1
+jf @VP_LKD_V2
+display_text 230.0 $VP_TY 'VP_LKV1'
+jump @VP_LKD_NEXT
+:VP_LKD_V2
+if
+  $VP_LKKEY == 2
+jf @VP_LKD_V3
+display_text 230.0 $VP_TY 'VP_LKV2'
+jump @VP_LKD_NEXT
+:VP_LKD_V3
+if
+  $VP_LKKEY == 3
+jf @VP_LKD_V4
+display_text 230.0 $VP_TY 'VP_LKV3'
+jump @VP_LKD_NEXT
+:VP_LKD_V4
+if
+  $VP_LKKEY == 4
+jf @VP_LKD_V5
+display_text 230.0 $VP_TY 'VP_LKV4'
+jump @VP_LKD_NEXT
+:VP_LKD_V5
+if
+  $VP_LKKEY == 5
+jf @VP_LKD_V6
+display_text 230.0 $VP_TY 'VP_LKV5'
+jump @VP_LKD_NEXT
+:VP_LKD_V6
+display_text 230.0 $VP_TY 'VP_LKV6'
+:VP_LKD_NEXT
+$VP_TY += 24.0
+$VP_LKSEL += 1
+if
+  $VP_LKSEL > 3
+jf @VP_LKD_ROW
 return
 
 // ---------------------------------------------------------------------

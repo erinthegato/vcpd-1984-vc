@@ -1,0 +1,88 @@
+//-------------Mission VCPD setup---------------
+// =====================================================================
+//  VCPD 1984 - SETUP JOBS (a mission of its own, can change freely)
+//  The off-duty loop starts this mission by itself every few minutes when
+//  you're free to start a mission (not on one, in control of Tommy). It
+//  must never wait: it does its jobs in one go and ends at once.
+//  Jobs:
+//   1. Open all islands, once per game - exactly what the game does when
+//      you pass "Phnom Penh '86" (bridges, roads, barriers, the storm,
+//      the mainland hospital and police restart points), without the
+//      story parts (mission flag, cash, sniper rifle stock, phone calls).
+//  Next background run: in 5 minutes ($VP_HOOKT, $VP_HOOKMIS).
+// =====================================================================
+:VP_SETUP
+script_name 'VCPDSU'
+$ONMISSION = 1
+gosub @VP_SU_MAIN         // (inside a gosub, like every mission)
+$VP_HOOKMIS = 1
+$ONMISSION = 0
+mission_has_finished
+terminate_this_script
+
+:VP_SU_MAIN
+$VP_NOW = get_game_timer
+$VP_HOOKT = $VP_NOW
+$VP_HOOKT += 300000
+gosub @VP_SU_ISLANDS
+$VP_SETUPV = 11           // setup jobs of v0.11 done
+return
+
+// ---------------------------------------------------------------------
+//  1. ISLANDS. Copied from the game's own code (Mission 13, "Phnom Penh
+//  '86", when it's passed). $1779-$1784 are the game's own variables for
+//  the barriers and the gate that the game's first mission puts up.
+// ---------------------------------------------------------------------
+:VP_SU_ISLANDS
+if
+  $VP_ISLANDS == 0
+jf @VP_SU_RET
+if
+  $passed_COK2_Phnom_Penh_86 == 0
+jf @VP_SU_ISL_OPEN        // already open in this game: nothing to do
+if
+  $1783 == 0
+jf @VP_SU_ISL_GO
+// the game hasn't put the barriers up yet: try again in 5 seconds
+$VP_HOOKT = $VP_NOW
+$VP_HOOKT += 5000
+return
+:VP_SU_ISL_GO
+set_allow_hurricanes 0
+add_hospital_restart -822.7 1157.9 10.1 4.0
+add_police_restart -659.5 760.4 10.5 133.0
+add_hospital_restart -885.2 -470.4 12.1 276.0
+add_police_restart -871.9 -682.3 10.2 328.1
+switch_ped_roads_on 189.8 230.3 0.0 248.0 258.5 30.0
+switch_ped_roads_on -38.0 84.3 0.0 -102.3 95.1 30.0
+switch_roads_on 189.8 230.3 0.0 248.0 258.5 30.0
+switch_roads_on -38.0 84.3 0.0 -102.3 95.1 30.0
+switch_roads_on 175.0 236.1 0.0 161.0 242.4 30.0
+switch_roads_on 149.8 231.4 0.0 136.0 235.3 30.0
+switch_roads_on 63.4 188.6 0.0 49.4 189.7 30.0
+delete_object $1782
+switch_ped_roads_on -214.6 -948.8 0.0 -258.7 -920.6 30.0
+switch_roads_on -214.6 -948.8 0.0 -258.7 -920.6 30.0
+delete_object $1783
+switch_ped_roads_on -787.8 -519.4 10.0 -657.5 -475.2 20.0
+switch_roads_on -787.8 -519.4 10.0 -657.5 -475.2 20.0
+delete_object $1779
+$1779 = create_object_no_offset #COMGATE1OPEN -712.524 -489.428 12.549
+dont_remove_object $1779
+delete_object $1784
+switch_ped_roads_on -99.8 1041.9 0.0 -129.0 1097.4 30.0
+switch_roads_on -99.8 1041.9 0.0 -129.0 1097.4 30.0
+delete_object $1781
+switch_car_generator $1844 101
+switch_car_generator $1867 101
+switch_car_generator $1842 101
+switch_car_generator $1843 101
+print_now 'VP_ISL' 6000 1
+if
+  $VP_DEBUG == 1
+jf @VP_SU_ISL_OPEN
+print_with_number_now 'VP_DBG' 70 2000 1
+:VP_SU_ISL_OPEN
+$VP_ISLANDS = 1
+:VP_SU_RET
+return

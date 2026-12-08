@@ -94,6 +94,8 @@ def depth(label, stack=()):
     body = text[start:].splitlines()[1:]
     calls, tails = set(), set()
     for ln in body:
+        if re.match(r"\s*//-+Mission", ln):      # a mission ends where the next one starts
+            break
         s = ln.split("//", 1)[0].strip()
         if s.startswith("gosub @"):
             calls.add(s[7:])

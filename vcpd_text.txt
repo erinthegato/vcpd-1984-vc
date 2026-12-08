@@ -11,6 +11,23 @@ VP_CRT  = ~b~Court~w~~n~~g~~1~ convicted~w~, ~r~~1~ dismissed~w~~n~Conviction bo
 VP_CWR  = Your cruiser is wrecked. Radio (L + Down) for a new one.
 VP_PDN  = ~r~Officer down!~w~ Your partner is gone for this shift.
 
+# --- locker room (start of the shift) ---
+VP_LKH  = ~b~Locker room~w~~n~Up/Down: pick a row~n~Left/Right: change it~n~~y~Cross~w~ = start the shift~n~~y~Circle~w~ = standard kit
+VP_LKR0 = Loadout:
+VP_LKR1 = Body armour:
+VP_LKR2 = Vehicle:
+VP_LKR3 = Police uniform:
+VP_LKV0 = Patrol (nightstick + pistol)
+VP_LKV1 = Shotgun
+VP_LKV2 = SMG
+VP_LKV3 = Off
+VP_LKV4 = On
+VP_LKV5 = Patrol car
+VP_LKV6 = Unmarked (Vice Squad Cheetah)
+
+# --- setup jobs ---
+VP_ISL  = ~g~VCPD 1984:~w~ the bridges are open - all islands are unlocked.
+
 # --- dispatch calls ---
 VP_C1   = ~y~Dispatch:~w~ Stolen vehicle spotted nearby. Code 3. Check the radar.
 VP_C2   = ~y~Dispatch:~w~ Reckless driver reported. Code 2. Pull the car over.

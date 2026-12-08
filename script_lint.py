@@ -8,6 +8,9 @@ Checks:
   - every GXT key the script shows exists in the text file (and is <= 7 chars)
   - "if and" / "if or" blocks have 1-8 conditions (the game's limit)
   - lines that start a condition block are followed by "jf" / "else_jump"
+  - every $VP_ variable is pinned in the frozen MAIN part (vcpd1984_vc.txt,
+    PINNED VARIABLES block): a brand-new name would move variables around
+    and break saved games - rename a spare instead
   - code in a mission (after a "//-------------Mission" line) only jumps to
     labels in the same mission, and MAIN code never jumps into a mission
     (a mission is loaded into its own space, so those jumps would crash)
@@ -90,6 +93,25 @@ def lint(script_path, text_path):
                 problems.append(f"line {n}: '{text}' has {conds} conditions (must be 1-8)")
             i = j
         i += 1
+
+    # pinned variables: MAIN code (loader + PINNED block) must use every $VP_ name first
+    if "VP_PINNED" in defined:
+        main_vars, all_vars = set(), {}
+        section = "MAIN"
+        for n, raw in enumerate(lines, 1):
+            if re.match(r"\s*//-+Mission", raw):
+                section = "M"
+            text = raw.split("//", 1)[0]
+            if re.match(r"\s*(int|float)\s", text):
+                continue                          # declarations don't place variables
+            for v in re.findall(r"\$VP_\w+", text):
+                all_vars.setdefault(v, n)
+                if section == "MAIN":
+                    main_vars.add(v)
+        for v, n in sorted(all_vars.items(), key=lambda x: x[1]):
+            if v not in main_vars:
+                problems.append(f"line {n}: {v} isn't pinned in vcpd1984_vc.txt - rename a spare "
+                                f"($VP_I.../$VP_F...) instead of adding a new name (saves would break)")
 
     unused = sorted(set(defined) - used)
     return problems, len(defined), len(gxt_used), unused

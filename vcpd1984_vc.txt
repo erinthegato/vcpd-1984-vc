@@ -1,29 +1,28 @@
 // =====================================================================
 //  VCPD 1984 for GTA Vice City (PC data, runs on the Vita reVC build)
-//  v0.10.1 - needs SANNY BUILDER 4, edit mode: GTA Vice City
+//  v0.11 - needs SANNY BUILDER 4, edit mode: GTA Vice City
 //  Written in Sanny 4 command syntax; every command was checked against
 //  Sanny's own VC command library (name, inputs, outputs, order).
 //
-//  The mod is in two files:
-//   vcpd1984_vc.txt  (this file) - settings and the small off-duty loop.
-//                    It goes in MAIN, which the game can only load up to
-//                    225,512 bytes, so it's kept short.
-//   vcpd_shift.txt   - your whole shift (calls, stops, MDT, radio...).
-//                    It's added as a NEW MISSION after the game's last
-//                    one, so it doesn't use any MAIN space.
-//  INSTALL.bat puts both in for you. By hand (full steps in README.md):
-//   1. Decompile your data/main.scm in Sanny Builder 4 (VC mode).
-//   2. At the top: DEFINE MISSIONS 97 -> 98, and under the last
-//      "DEFINE MISSION 96 AT ..." line add:  DEFINE MISSION 97 AT @VP_MISSION
-//      (use your own numbers: the new mission is the old count)
-//   3. In the MAIN section, under the first start_new_script line, add:
-//        start_new_script @VCPD_START 97     (97 = the new mission number)
-//   4. Just above "//-------------Mission 0---------------" add the
-//      INCLUDE line for vcpd1984_vc.txt (README.md shows the exact line).
-//   5. At the very end of the file add "//-------------Mission 97---------------"
-//      and under it the INCLUDE line for vcpd_shift.txt.
-//   6. Compile (F6), install with:  python vc_modkit.py install ...
-//      and add the text:  python vc_modkit.py gxt-add <gtavc> vcpd_text.txt
+//  !!! THIS FILE IS FROZEN (since v0.11) !!!
+//  It goes in MAIN, and your saved games remember where this code is and
+//  where every variable lives. If even one byte here changes, old saves
+//  stop working (start a new game). So:
+//   - all settings and features live in the MISSIONS (vcpd_shift.txt,
+//     vcpd_setup.txt), which can change freely
+//   - need a new variable? Don't add a new name: RENAME one of the spares
+//     ($VP_I001... for whole numbers, $VP_F001... for decimals) here in
+//     the declarations AND in the PINNED VARIABLES block at the bottom.
+//     Renaming doesn't change any bytes.
+//   - `python vc_modkit.py save-compat old.scm new.scm` checks two builds.
+//
+//  The mod is in these parts:
+//   vcpd1984_vc.txt  (this file) - the off-duty loop, in MAIN
+//   vcpd_shift.txt   - your whole shift (a new mission after the game's last)
+//   vcpd_setup.txt   - one-time and background jobs (islands unlock...),
+//                      a second new mission
+//   vcpd_spares.txt  - two empty missions kept for the future
+//  INSTALL.bat puts them all in for you (see README.md for doing it by hand).
 //
 //  CONTROLS (is_button_pressed 0 <button>)
 //   L + Up      on foot: start shift  |  in your cruiser: MDT
@@ -37,85 +36,109 @@
 //   Menus:      Up/Down pick, Cross = do it, Circle = close
 //  Buttons: 4 = L1, 8 = Up, 9 = Down, 10 = Left, 11 = Right,
 //           14 = Square, 15 = Triangle, 16 = Cross, 17 = Circle
-//  If a button does nothing on the Vita, change the number here.
 // =====================================================================
 
-// Variable types (Sanny Builder needs these for lines like $A += $B)
+// Variable types (Sanny Builder needs these for lines like $A += $B).
+// A declaration alone doesn't reserve anything: the PINNED VARIABLES
+// block at the bottom does (Sanny places variables in the order the code
+// first uses them).
 int $VP_ARRESTS, $VP_BLIP, $VP_BLIPOK, $VP_BOOKS, $VP_CALL, $VP_CALLMAX, $VP_CALLMIN, $VP_CALLT
 int $VP_CAR, $VP_CAREER, $VP_CAROK, $VP_CBLIP, $VP_CBLIPOK, $VP_CONSENTP, $VP_CONTRA, $VP_CREWOK
 int $VP_DBGLOOP, $VP_DEBUG, $VP_DISHP, $VP_DRUGP, $VP_DRUNK, $VP_DRUNKP, $VP_ENDSHIFT, $VP_FELONY
 int $VP_FIRSTCALL, $VP_FLEEP, $VP_GIVEUPP, $VP_GUNP, $VP_HELI, $VP_HELIOK, $VP_HP, $VP_HPIL
 int $VP_LHINT, $VP_ME, $VP_MENU, $VP_NEXTCALL, $VP_NOW, $VP_P1CAR, $VP_P1DRV, $VP_P2CAR
 int $VP_P2DRV, $VP_PAGE, $VP_PARTNER, $VP_PARTNEROK, $VP_PAY, $VP_PAYARR, $VP_PAYBOOK, $VP_PAYCREW
-int $VP_PAYDOWN, $VP_PAYFEL, $VP_PAYPIT, $VP_PC, $VP_PEDFLEEP, $VP_PFOLLOW, $VP_PLATE
-int $VP_PRIS, $VP_PRISOK, $VP_PRIST, $VP_PUNIT1T, $VP_PUNIT2T, $VP_PUNITS, $VP_PUNT, $VP_R
-int $VP_R2, $VP_SAYN, $VP_SBLIP, $VP_SCAR, $VP_SCAROK, $VP_SEARCHED, $VP_SEL, $VP_SIREN
-int $VP_SPIKE, $VP_SPIKET, $VP_SPOOK, $VP_SPOOKP, $VP_STAGE, $VP_STOLEN, $VP_STOPT, $VP_STOPTIME
-int $VP_STSET, $VP_STUCKOK, $VP_SUS, $VP_SUS2, $VP_SUS3, $VP_SUSOK, $VP_TCAR, $VP_TDRV
-int $VP_TH, $VP_TICKETS, $VP_TYRES, $VP_UACTIVE, $VP_UCAR, $VP_UMODEL, $VP_UPED1, $VP_UPED2
-int $VP_UPEDM, $VP_UPT, $VP_UTIME, $VP_VIC, $VP_VICOK, $VP_VOICE, $VP_VOICEON, $VP_WARRANT
-int $VP_WARRANTP, $VP_RB, $VP_RBT, $VP_RBOK, $VP_RBBLIP, $VP_RB1CAR, $VP_RB2CAR, $VP_RB1DRV
-int $VP_RB2DRV, $VP_RBP, $VP_OCAR, $VP_OCAROK, $VP_REPORT, $VP_TIXSHARE, $VP_FINE, $VP_TSEL
-int $VP_TMAX, $VP_TBASE, $VP_CHKD, $VP_BRTD, $VP_RCHK, $VP_RWAR, $VP_RSTO, $VP_RDUI
-int $VP_RCON, $VP_RL1, $VP_RL2, $VP_RL3, $VP_RCODE, $VP_CSTRONG, $VP_CWEAK, $VP_CONV, $VP_DISM, $VP_CPAY
-int $VP_CONVSTRONG, $VP_CONVWEAK, $VP_PAYCONV, $VP_STRONG, $VP_ARMED, $VP_PRISSTR, $VP_COPPT
-int $VP_STNONLY, $VP_ATSTN, $VP_SB1, $VP_SB2, $VP_SB3, $VP_SB4
+int $VP_PAYDOWN, $VP_PAYFEL, $VP_PAYPIT, $VP_PC, $VP_PEDFLEEP, $VP_PFOLLOW, $VP_PLATE, $VP_PRIS
+int $VP_PRISOK, $VP_PRIST, $VP_PUNIT1T, $VP_PUNIT2T, $VP_PUNITS, $VP_PUNT, $VP_R, $VP_R2
+int $VP_SAYN, $VP_SBLIP, $VP_SCAR, $VP_SCAROK, $VP_SEARCHED, $VP_SEL, $VP_SIREN, $VP_SPIKE
+int $VP_SPIKET, $VP_SPOOK, $VP_SPOOKP, $VP_STAGE, $VP_STOLEN, $VP_STOPT, $VP_STOPTIME, $VP_STSET
+int $VP_STUCKOK, $VP_SUS, $VP_SUS2, $VP_SUS3, $VP_SUSOK, $VP_TCAR, $VP_TDRV, $VP_TH
+int $VP_TICKETS, $VP_TYRES, $VP_UACTIVE, $VP_UCAR, $VP_UMODEL, $VP_UPED1, $VP_UPED2, $VP_UPEDM
+int $VP_UPT, $VP_UTIME, $VP_VIC, $VP_VICOK, $VP_VOICE, $VP_VOICEON, $VP_WARRANT, $VP_WARRANTP
+int $VP_RB, $VP_RBT, $VP_RBOK, $VP_RBBLIP, $VP_RB1CAR, $VP_RB2CAR, $VP_RB1DRV, $VP_RB2DRV
+int $VP_RBP, $VP_OCAR, $VP_OCAROK, $VP_REPORT, $VP_TIXSHARE, $VP_FINE, $VP_TSEL, $VP_TMAX
+int $VP_TBASE, $VP_CHKD, $VP_BRTD, $VP_RCHK, $VP_RWAR, $VP_RSTO, $VP_RDUI, $VP_RCON
+int $VP_RL1, $VP_RL2, $VP_RL3, $VP_RCODE, $VP_CSTRONG, $VP_CWEAK, $VP_CONV, $VP_DISM
+int $VP_CPAY, $VP_CONVSTRONG, $VP_CONVWEAK, $VP_PAYCONV, $VP_STRONG, $VP_ARMED, $VP_PRISSTR, $VP_COPPT
+int $VP_STNONLY, $VP_ATSTN, $VP_SB1, $VP_SB2, $VP_SB3, $VP_SB4, $VP_HOOKMIS, $VP_HOOKT
+int $VP_ISLANDS, $VP_SETUPV, $VP_LKSEL, $VP_LKLOAD, $VP_LKARM, $VP_LKVEH, $VP_LKUNI, $VP_UNIOK
+int $VP_CARMODEL, $VP_LKROW, $VP_LKVAL, $VP_LKKEY
+int $VP_I001, $VP_I002, $VP_I003, $VP_I004, $VP_I005, $VP_I006, $VP_I007, $VP_I008
+int $VP_I009, $VP_I010, $VP_I011, $VP_I012, $VP_I013, $VP_I014, $VP_I015, $VP_I016
+int $VP_I017, $VP_I018, $VP_I019, $VP_I020, $VP_I021, $VP_I022, $VP_I023, $VP_I024
+int $VP_I025, $VP_I026, $VP_I027, $VP_I028, $VP_I029, $VP_I030, $VP_I031, $VP_I032
+int $VP_I033, $VP_I034, $VP_I035, $VP_I036, $VP_I037, $VP_I038, $VP_I039, $VP_I040
+int $VP_I041, $VP_I042, $VP_I043, $VP_I044, $VP_I045, $VP_I046, $VP_I047, $VP_I048
+int $VP_I049, $VP_I050, $VP_I051, $VP_I052, $VP_I053, $VP_I054, $VP_I055, $VP_I056
+int $VP_I057, $VP_I058, $VP_I059, $VP_I060, $VP_I061, $VP_I062, $VP_I063, $VP_I064
+int $VP_I065, $VP_I066, $VP_I067, $VP_I068, $VP_I069, $VP_I070, $VP_I071, $VP_I072
+int $VP_I073, $VP_I074, $VP_I075, $VP_I076, $VP_I077, $VP_I078, $VP_I079, $VP_I080
+int $VP_I081, $VP_I082, $VP_I083, $VP_I084, $VP_I085, $VP_I086, $VP_I087, $VP_I088
+int $VP_I089, $VP_I090, $VP_I091, $VP_I092, $VP_I093, $VP_I094, $VP_I095, $VP_I096
+int $VP_I097, $VP_I098, $VP_I099, $VP_I100, $VP_I101, $VP_I102, $VP_I103, $VP_I104
+int $VP_I105, $VP_I106, $VP_I107, $VP_I108, $VP_I109, $VP_I110, $VP_I111, $VP_I112
+int $VP_I113, $VP_I114, $VP_I115, $VP_I116, $VP_I117, $VP_I118, $VP_I119, $VP_I120
+int $VP_I121, $VP_I122, $VP_I123, $VP_I124, $VP_I125, $VP_I126, $VP_I127, $VP_I128
+int $VP_I129, $VP_I130, $VP_I131, $VP_I132, $VP_I133, $VP_I134, $VP_I135, $VP_I136
+int $VP_I137, $VP_I138, $VP_I139, $VP_I140, $VP_I141, $VP_I142, $VP_I143, $VP_I144
+int $VP_I145, $VP_I146, $VP_I147, $VP_I148, $VP_I149, $VP_I150, $VP_I151, $VP_I152
+int $VP_I153, $VP_I154, $VP_I155, $VP_I156, $VP_I157, $VP_I158, $VP_I159, $VP_I160
+int $VP_I161, $VP_I162, $VP_I163, $VP_I164, $VP_I165, $VP_I166, $VP_I167, $VP_I168
+int $VP_I169, $VP_I170, $VP_I171, $VP_I172, $VP_I173, $VP_I174, $VP_I175, $VP_I176
+int $VP_I177, $VP_I178, $VP_I179, $VP_I180, $VP_I181, $VP_I182, $VP_I183, $VP_I184
+int $VP_I185, $VP_I186, $VP_I187, $VP_I188, $VP_I189, $VP_I190, $VP_I191, $VP_I192
+int $VP_I193, $VP_I194, $VP_I195, $VP_I196, $VP_I197, $VP_I198, $VP_I199, $VP_I200
+int $VP_I201, $VP_I202, $VP_I203, $VP_I204, $VP_I205, $VP_I206, $VP_I207, $VP_I208
+int $VP_I209, $VP_I210, $VP_I211, $VP_I212, $VP_I213, $VP_I214, $VP_I215, $VP_I216
+int $VP_I217, $VP_I218, $VP_I219, $VP_I220, $VP_I221, $VP_I222, $VP_I223, $VP_I224
+int $VP_I225, $VP_I226, $VP_I227, $VP_I228, $VP_I229, $VP_I230, $VP_I231, $VP_I232
+int $VP_I233, $VP_I234, $VP_I235, $VP_I236, $VP_I237, $VP_I238, $VP_I239, $VP_I240
+int $VP_I241, $VP_I242, $VP_I243, $VP_I244, $VP_I245, $VP_I246, $VP_I247, $VP_I248
+int $VP_I249, $VP_I250, $VP_I251, $VP_I252, $VP_I253, $VP_I254, $VP_I255, $VP_I256
+int $VP_I257, $VP_I258, $VP_I259, $VP_I260, $VP_I261, $VP_I262, $VP_I263, $VP_I264
+int $VP_I265, $VP_I266, $VP_I267, $VP_I268, $VP_I269, $VP_I270, $VP_I271, $VP_I272
+int $VP_I273, $VP_I274, $VP_I275, $VP_I276, $VP_I277, $VP_I278, $VP_I279, $VP_I280
+int $VP_I281, $VP_I282, $VP_I283, $VP_I284, $VP_I285, $VP_I286, $VP_I287, $VP_I288
+int $VP_I289, $VP_I290, $VP_I291, $VP_I292, $VP_I293, $VP_I294, $VP_I295, $VP_I296
+int $VP_I297, $VP_I298, $VP_I299, $VP_I300, $VP_I301, $VP_I302, $VP_I303, $VP_I304
+int $VP_I305, $VP_I306, $VP_I307, $VP_I308, $VP_I309, $VP_I310, $VP_I311, $VP_I312
+int $VP_I313, $VP_I314, $VP_I315, $VP_I316, $VP_I317, $VP_I318, $VP_I319, $VP_I320
+int $VP_I321, $VP_I322, $VP_I323, $VP_I324, $VP_I325, $VP_I326, $VP_I327, $VP_I328
+int $VP_I329, $VP_I330, $VP_I331, $VP_I332, $VP_I333, $VP_I334, $VP_I335, $VP_I336
+int $VP_I337, $VP_I338, $VP_I339, $VP_I340, $VP_I341, $VP_I342, $VP_I343, $VP_I344
+int $VP_I345, $VP_I346, $VP_I347, $VP_I348, $VP_I349, $VP_I350, $VP_I351, $VP_I352
+int $VP_I353, $VP_I354, $VP_I355, $VP_I356, $VP_I357, $VP_I358, $VP_I359, $VP_I360
+int $VP_I361, $VP_I362, $VP_I363, $VP_I364, $VP_I365, $VP_I366, $VP_I367, $VP_I368
+int $VP_I369, $VP_I370, $VP_I371, $VP_I372, $VP_I373, $VP_I374, $VP_I375, $VP_I376
+int $VP_I377, $VP_I378, $VP_I379, $VP_I380, $VP_I381, $VP_I382, $VP_I383, $VP_I384
+int $VP_I385, $VP_I386, $VP_I387, $VP_I388, $VP_I389, $VP_I390, $VP_I391, $VP_I392
+int $VP_I393, $VP_I394, $VP_I395, $VP_I396, $VP_I397, $VP_I398, $VP_I399, $VP_I400
 float $VP_CX, $VP_CY, $VP_CZ, $VP_DIST, $VP_DX, $VP_DY, $VP_SPEED, $VP_STX
 float $VP_STY, $VP_STZ, $VP_UDIST, $VP_UX, $VP_UY, $VP_UZ, $VP_X, $VP_X2
 float $VP_X3, $VP_Y, $VP_Y2, $VP_Y3, $VP_Z, $VP_Z2, $VP_RBX, $VP_RBY
 float $VP_RBZ, $VP_RBD, $VP_HEAD, $VP_TX, $VP_TY
+float $VP_F001, $VP_F002, $VP_F003, $VP_F004, $VP_F005, $VP_F006, $VP_F007, $VP_F008
+float $VP_F009, $VP_F010, $VP_F011, $VP_F012, $VP_F013, $VP_F014, $VP_F015, $VP_F016
+float $VP_F017, $VP_F018, $VP_F019, $VP_F020, $VP_F021, $VP_F022, $VP_F023, $VP_F024
+float $VP_F025, $VP_F026, $VP_F027, $VP_F028, $VP_F029, $VP_F030, $VP_F031, $VP_F032
+float $VP_F033, $VP_F034, $VP_F035, $VP_F036, $VP_F037, $VP_F038, $VP_F039, $VP_F040
+float $VP_F041, $VP_F042, $VP_F043, $VP_F044, $VP_F045, $VP_F046, $VP_F047, $VP_F048
+float $VP_F049, $VP_F050, $VP_F051, $VP_F052, $VP_F053, $VP_F054, $VP_F055, $VP_F056
+float $VP_F057, $VP_F058, $VP_F059, $VP_F060, $VP_F061, $VP_F062, $VP_F063, $VP_F064
+float $VP_F065, $VP_F066, $VP_F067, $VP_F068, $VP_F069, $VP_F070, $VP_F071, $VP_F072
+float $VP_F073, $VP_F074, $VP_F075, $VP_F076, $VP_F077, $VP_F078, $VP_F079, $VP_F080
 
 :VCPD_START
 script_name 'VCPD'
-
-// =====================================================================
-//  SETTINGS - change these numbers to tune the mod, then recompile.
-//  Times are in milliseconds (1000 = 1 second). Chances are 0-100 (%).
-//  Changes take effect in a NEW game.
-// =====================================================================
-$VP_FIRSTCALL = 30000     // first call after clocking in
-$VP_CALLMIN = 45000       // gap between calls: at least...
-$VP_CALLMAX = 90000       // ...and at most
-$VP_STOPTIME = 3000       // follow this long (lights on, within 14 m) to pull a car over
-$VP_FLEEP = 15            // % of drivers who run instead of stopping
-$VP_WARRANTP = 25         // % of people with an active warrant
-$VP_DRUNKP = 80           // % of DUI drivers over the limit
-$VP_SPOOKP = 35           // % chance lighting a car up from 40-90 m makes it run
-$VP_GIVEUPP = 60          // % of drivers who give up when their car is disabled
-$VP_DISHP = 400           // car health below this = disabled (a new car is 1000)
-$VP_TIXSHARE = 50         // pay: your % of each ticket's fine (fines: $25-$200)
-$VP_PAYFEL = 100          // pay: felony stop
-$VP_PAYARR = 100          // pay: arrest
-$VP_PAYBOOK = 150         // pay: prisoner booked
-$VP_PAYDOWN = 100         // pay: armed suspect down
-$VP_PAYCREW = 300         // pay: whole robbery crew down
-$VP_PAYPIT = 50           // pay: pursuit ended by disabling the car
-$VP_VOICEON = 1           // dispatch voice: 1 = on, 0 = off (text only)
-$VP_DEBUG = 1             // 1 = show numbered steps when a shift starts (for finding crashes)
-$VP_PUNIT1T = 8000        // first extra unit joins a pursuit after this long
-$VP_PUNIT2T = 30000       // second extra unit joins after this long
-$VP_CONSENTP = 60         // % who agree to a search without probable cause
-$VP_DRUGP = 15            // % carrying drugs
-$VP_GUNP = 8              // % carrying an illegal weapon
-$VP_PEDFLEEP = 10         // % of people stopped on foot who run
-$VP_RBP = 50              // % of drivers who stop at a roadblock (the rest ram through)
-$VP_STNONLY = 1           // 1 = clock in only at a police station (blue blips), 0 = anywhere
-$VP_COPPT = 4             // ped type for officers the mod creates: 4 = safe (Vita build crashed
-                          // creating type 6), 6 = the game's own police AI (try if you like)
-$VP_CONVSTRONG = 90       // court: % of strong cases that end in a conviction
-$VP_CONVWEAK = 45         // court: % of weak cases that end in a conviction
-$VP_PAYCONV = 75          // pay: each conviction (paid at the end of the shift)
-// =====================================================================
-$VP_ARRESTS = 0
-$VP_TICKETS = 0
-
+// 0@ = shift mission, 1@ = setup mission, 2@ and 3@ = spare missions
+// (the installer passes the numbers in the start_new_script line)
 $VP_REPORT = 0
+$VP_DEBUG = 1             // the shift's SETTINGS replace these two after
+$VP_STNONLY = 1           // your first shift
+$VP_HOOKMIS = 1           // background job: run the setup mission...
+$VP_HOOKT = get_game_timer
+$VP_HOOKT += 15000        // ...15 s after a new game starts
 
-// ---------------------------------------------------------------------
-//  OFF DUTY: wait for L + Up on foot, outside missions, then start the
-//  shift mission (vcpd_shift.txt). 0@ = its mission number: the
-//  installer passes it in the start_new_script line.
-// ---------------------------------------------------------------------
 // Police stations (the game's own "busted" restart points): light blue radar blips
 $VP_SB1 = add_blip_for_coord 508.9 506.8 10.3   // Vice Point
 change_blip_display $VP_SB1 2
@@ -130,6 +153,10 @@ $VP_SB4 = add_blip_for_coord -871.9 -682.3 10.2   // Little Havana
 change_blip_display $VP_SB4 2
 change_blip_colour $VP_SB4 2
 
+// ---------------------------------------------------------------------
+//  OFF DUTY: reports after a shift, background jobs, and L + Up at a
+//  police station to start the shift mission.
+// ---------------------------------------------------------------------
 :VP_IDLE
 wait 0
 if
@@ -147,12 +174,69 @@ $VP_R = $VP_CONV
 $VP_R += $VP_DISM
 if
   $VP_R > 0
-jf @VP_IDLE_2
+jf @VP_IDLE_1
 print_with_3_numbers 'VP_CRT' $VP_CONV $VP_DISM $VP_CPAY 8000 1
+:VP_IDLE_1
+// back into your own clothes if you wore the uniform (the game's way)
+if
+  $VP_UNIOK == 1
+jf @VP_IDLE_2
+$VP_UNIOK = 0
+undress_char $VP_ME 'PLAYER'
+load_all_models_now
+if
+  not is_char_dead $VP_ME
+jf @VP_IDLE_2
+dress_char $VP_ME
 :VP_IDLE_2
 if
   $ONMISSION == 0
 jf @VP_IDLE
+
+// Background job: when $VP_HOOKT comes, run mission 1@ (or 2@/3@ if
+// $VP_HOOKMIS says so). The missions set the next time themselves; it
+// can't be more than 10 minutes away.
+$VP_NOW = get_game_timer
+$VP_R = $VP_HOOKT
+$VP_R -= $VP_NOW
+if
+  $VP_R > 600000
+jf @VP_HK_1
+jump @VP_HK_GO
+:VP_HK_1
+if
+  $VP_R > 0
+jf @VP_HK_GO
+jump @VP_STN_0
+:VP_HK_GO
+// a story mission started this very frame wouldn't show in $ONMISSION
+// yet, so check again one frame later
+wait 0
+if
+  $ONMISSION == 0
+jf @VP_IDLE
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_IDLE
+$VP_HOOKT = get_game_timer
+$VP_HOOKT += 300000       // default: again in 5 minutes
+$ONMISSION = 1
+if
+  $VP_HOOKMIS == 2
+jf @VP_HK_3
+load_and_launch_mission_internal 2@
+jump @VP_IDLE
+:VP_HK_3
+if
+  $VP_HOOKMIS == 3
+jf @VP_HK_1M
+load_and_launch_mission_internal 3@
+jump @VP_IDLE
+:VP_HK_1M
+load_and_launch_mission_internal 1@
+jump @VP_IDLE
+
+:VP_STN_0
 // at a police station? (also draws the marker at each station door)
 $VP_ATSTN = 0
 if
@@ -206,7 +290,359 @@ if
 jf @VP_IDLE_GO
 jump @VP_IDLE_REL
 :VP_IDLE_GO
+if
+  $ONMISSION == 0
+jf @VP_IDLE
 // on a mission from now on: no other mission can start over the shift
 $ONMISSION = 1
 load_and_launch_mission_internal 0@
 jump @VP_IDLE
+
+// =====================================================================
+//  PINNED VARIABLES - never runs (nothing jumps here). Sanny Builder
+//  gives each variable its place in the order the code first uses it, so
+//  this block fixes the place of every VCPD variable, plus spares for the
+//  future. Don't reorder, add or delete lines: only RENAME a spare.
+//  Same type on both sides of each line.
+// =====================================================================
+:VP_PINNED
+$VP_ARRESTS = $VP_BLIP
+$VP_BLIPOK = $VP_BOOKS
+$VP_CALL = $VP_CALLMAX
+$VP_CALLMIN = $VP_CALLT
+$VP_CAR = $VP_CAREER
+$VP_CAROK = $VP_CBLIP
+$VP_CBLIPOK = $VP_CONSENTP
+$VP_CONTRA = $VP_CREWOK
+$VP_DBGLOOP = $VP_DEBUG
+$VP_DISHP = $VP_DRUGP
+$VP_DRUNK = $VP_DRUNKP
+$VP_ENDSHIFT = $VP_FELONY
+$VP_FIRSTCALL = $VP_FLEEP
+$VP_GIVEUPP = $VP_GUNP
+$VP_HELI = $VP_HELIOK
+$VP_HP = $VP_HPIL
+$VP_LHINT = $VP_ME
+$VP_MENU = $VP_NEXTCALL
+$VP_NOW = $VP_P1CAR
+$VP_P1DRV = $VP_P2CAR
+$VP_P2DRV = $VP_PAGE
+$VP_PARTNER = $VP_PARTNEROK
+$VP_PAY = $VP_PAYARR
+$VP_PAYBOOK = $VP_PAYCREW
+$VP_PAYDOWN = $VP_PAYFEL
+$VP_PAYPIT = $VP_PC
+$VP_PEDFLEEP = $VP_PFOLLOW
+$VP_PLATE = $VP_PRIS
+$VP_PRISOK = $VP_PRIST
+$VP_PUNIT1T = $VP_PUNIT2T
+$VP_PUNITS = $VP_PUNT
+$VP_R = $VP_R2
+$VP_SAYN = $VP_SBLIP
+$VP_SCAR = $VP_SCAROK
+$VP_SEARCHED = $VP_SEL
+$VP_SIREN = $VP_SPIKE
+$VP_SPIKET = $VP_SPOOK
+$VP_SPOOKP = $VP_STAGE
+$VP_STOLEN = $VP_STOPT
+$VP_STOPTIME = $VP_STSET
+$VP_STUCKOK = $VP_SUS
+$VP_SUS2 = $VP_SUS3
+$VP_SUSOK = $VP_TCAR
+$VP_TDRV = $VP_TH
+$VP_TICKETS = $VP_TYRES
+$VP_UACTIVE = $VP_UCAR
+$VP_UMODEL = $VP_UPED1
+$VP_UPED2 = $VP_UPEDM
+$VP_UPT = $VP_UTIME
+$VP_VIC = $VP_VICOK
+$VP_VOICE = $VP_VOICEON
+$VP_WARRANT = $VP_WARRANTP
+$VP_RB = $VP_RBT
+$VP_RBOK = $VP_RBBLIP
+$VP_RB1CAR = $VP_RB2CAR
+$VP_RB1DRV = $VP_RB2DRV
+$VP_RBP = $VP_OCAR
+$VP_OCAROK = $VP_REPORT
+$VP_TIXSHARE = $VP_FINE
+$VP_TSEL = $VP_TMAX
+$VP_TBASE = $VP_CHKD
+$VP_BRTD = $VP_RCHK
+$VP_RWAR = $VP_RSTO
+$VP_RDUI = $VP_RCON
+$VP_RL1 = $VP_RL2
+$VP_RL3 = $VP_RCODE
+$VP_CSTRONG = $VP_CWEAK
+$VP_CONV = $VP_DISM
+$VP_CPAY = $VP_CONVSTRONG
+$VP_CONVWEAK = $VP_PAYCONV
+$VP_STRONG = $VP_ARMED
+$VP_PRISSTR = $VP_COPPT
+$VP_STNONLY = $VP_ATSTN
+$VP_SB1 = $VP_SB2
+$VP_SB3 = $VP_SB4
+$VP_HOOKMIS = $VP_HOOKT
+$VP_ISLANDS = $VP_SETUPV
+$VP_LKSEL = $VP_LKLOAD
+$VP_LKARM = $VP_LKVEH
+$VP_LKUNI = $VP_UNIOK
+$VP_CARMODEL = $VP_LKROW
+$VP_LKVAL = $VP_LKKEY
+$VP_I001 = $VP_I002
+$VP_I003 = $VP_I004
+$VP_I005 = $VP_I006
+$VP_I007 = $VP_I008
+$VP_I009 = $VP_I010
+$VP_I011 = $VP_I012
+$VP_I013 = $VP_I014
+$VP_I015 = $VP_I016
+$VP_I017 = $VP_I018
+$VP_I019 = $VP_I020
+$VP_I021 = $VP_I022
+$VP_I023 = $VP_I024
+$VP_I025 = $VP_I026
+$VP_I027 = $VP_I028
+$VP_I029 = $VP_I030
+$VP_I031 = $VP_I032
+$VP_I033 = $VP_I034
+$VP_I035 = $VP_I036
+$VP_I037 = $VP_I038
+$VP_I039 = $VP_I040
+$VP_I041 = $VP_I042
+$VP_I043 = $VP_I044
+$VP_I045 = $VP_I046
+$VP_I047 = $VP_I048
+$VP_I049 = $VP_I050
+$VP_I051 = $VP_I052
+$VP_I053 = $VP_I054
+$VP_I055 = $VP_I056
+$VP_I057 = $VP_I058
+$VP_I059 = $VP_I060
+$VP_I061 = $VP_I062
+$VP_I063 = $VP_I064
+$VP_I065 = $VP_I066
+$VP_I067 = $VP_I068
+$VP_I069 = $VP_I070
+$VP_I071 = $VP_I072
+$VP_I073 = $VP_I074
+$VP_I075 = $VP_I076
+$VP_I077 = $VP_I078
+$VP_I079 = $VP_I080
+$VP_I081 = $VP_I082
+$VP_I083 = $VP_I084
+$VP_I085 = $VP_I086
+$VP_I087 = $VP_I088
+$VP_I089 = $VP_I090
+$VP_I091 = $VP_I092
+$VP_I093 = $VP_I094
+$VP_I095 = $VP_I096
+$VP_I097 = $VP_I098
+$VP_I099 = $VP_I100
+$VP_I101 = $VP_I102
+$VP_I103 = $VP_I104
+$VP_I105 = $VP_I106
+$VP_I107 = $VP_I108
+$VP_I109 = $VP_I110
+$VP_I111 = $VP_I112
+$VP_I113 = $VP_I114
+$VP_I115 = $VP_I116
+$VP_I117 = $VP_I118
+$VP_I119 = $VP_I120
+$VP_I121 = $VP_I122
+$VP_I123 = $VP_I124
+$VP_I125 = $VP_I126
+$VP_I127 = $VP_I128
+$VP_I129 = $VP_I130
+$VP_I131 = $VP_I132
+$VP_I133 = $VP_I134
+$VP_I135 = $VP_I136
+$VP_I137 = $VP_I138
+$VP_I139 = $VP_I140
+$VP_I141 = $VP_I142
+$VP_I143 = $VP_I144
+$VP_I145 = $VP_I146
+$VP_I147 = $VP_I148
+$VP_I149 = $VP_I150
+$VP_I151 = $VP_I152
+$VP_I153 = $VP_I154
+$VP_I155 = $VP_I156
+$VP_I157 = $VP_I158
+$VP_I159 = $VP_I160
+$VP_I161 = $VP_I162
+$VP_I163 = $VP_I164
+$VP_I165 = $VP_I166
+$VP_I167 = $VP_I168
+$VP_I169 = $VP_I170
+$VP_I171 = $VP_I172
+$VP_I173 = $VP_I174
+$VP_I175 = $VP_I176
+$VP_I177 = $VP_I178
+$VP_I179 = $VP_I180
+$VP_I181 = $VP_I182
+$VP_I183 = $VP_I184
+$VP_I185 = $VP_I186
+$VP_I187 = $VP_I188
+$VP_I189 = $VP_I190
+$VP_I191 = $VP_I192
+$VP_I193 = $VP_I194
+$VP_I195 = $VP_I196
+$VP_I197 = $VP_I198
+$VP_I199 = $VP_I200
+$VP_I201 = $VP_I202
+$VP_I203 = $VP_I204
+$VP_I205 = $VP_I206
+$VP_I207 = $VP_I208
+$VP_I209 = $VP_I210
+$VP_I211 = $VP_I212
+$VP_I213 = $VP_I214
+$VP_I215 = $VP_I216
+$VP_I217 = $VP_I218
+$VP_I219 = $VP_I220
+$VP_I221 = $VP_I222
+$VP_I223 = $VP_I224
+$VP_I225 = $VP_I226
+$VP_I227 = $VP_I228
+$VP_I229 = $VP_I230
+$VP_I231 = $VP_I232
+$VP_I233 = $VP_I234
+$VP_I235 = $VP_I236
+$VP_I237 = $VP_I238
+$VP_I239 = $VP_I240
+$VP_I241 = $VP_I242
+$VP_I243 = $VP_I244
+$VP_I245 = $VP_I246
+$VP_I247 = $VP_I248
+$VP_I249 = $VP_I250
+$VP_I251 = $VP_I252
+$VP_I253 = $VP_I254
+$VP_I255 = $VP_I256
+$VP_I257 = $VP_I258
+$VP_I259 = $VP_I260
+$VP_I261 = $VP_I262
+$VP_I263 = $VP_I264
+$VP_I265 = $VP_I266
+$VP_I267 = $VP_I268
+$VP_I269 = $VP_I270
+$VP_I271 = $VP_I272
+$VP_I273 = $VP_I274
+$VP_I275 = $VP_I276
+$VP_I277 = $VP_I278
+$VP_I279 = $VP_I280
+$VP_I281 = $VP_I282
+$VP_I283 = $VP_I284
+$VP_I285 = $VP_I286
+$VP_I287 = $VP_I288
+$VP_I289 = $VP_I290
+$VP_I291 = $VP_I292
+$VP_I293 = $VP_I294
+$VP_I295 = $VP_I296
+$VP_I297 = $VP_I298
+$VP_I299 = $VP_I300
+$VP_I301 = $VP_I302
+$VP_I303 = $VP_I304
+$VP_I305 = $VP_I306
+$VP_I307 = $VP_I308
+$VP_I309 = $VP_I310
+$VP_I311 = $VP_I312
+$VP_I313 = $VP_I314
+$VP_I315 = $VP_I316
+$VP_I317 = $VP_I318
+$VP_I319 = $VP_I320
+$VP_I321 = $VP_I322
+$VP_I323 = $VP_I324
+$VP_I325 = $VP_I326
+$VP_I327 = $VP_I328
+$VP_I329 = $VP_I330
+$VP_I331 = $VP_I332
+$VP_I333 = $VP_I334
+$VP_I335 = $VP_I336
+$VP_I337 = $VP_I338
+$VP_I339 = $VP_I340
+$VP_I341 = $VP_I342
+$VP_I343 = $VP_I344
+$VP_I345 = $VP_I346
+$VP_I347 = $VP_I348
+$VP_I349 = $VP_I350
+$VP_I351 = $VP_I352
+$VP_I353 = $VP_I354
+$VP_I355 = $VP_I356
+$VP_I357 = $VP_I358
+$VP_I359 = $VP_I360
+$VP_I361 = $VP_I362
+$VP_I363 = $VP_I364
+$VP_I365 = $VP_I366
+$VP_I367 = $VP_I368
+$VP_I369 = $VP_I370
+$VP_I371 = $VP_I372
+$VP_I373 = $VP_I374
+$VP_I375 = $VP_I376
+$VP_I377 = $VP_I378
+$VP_I379 = $VP_I380
+$VP_I381 = $VP_I382
+$VP_I383 = $VP_I384
+$VP_I385 = $VP_I386
+$VP_I387 = $VP_I388
+$VP_I389 = $VP_I390
+$VP_I391 = $VP_I392
+$VP_I393 = $VP_I394
+$VP_I395 = $VP_I396
+$VP_I397 = $VP_I398
+$VP_I399 = $VP_I400
+$VP_CX = $VP_CY
+$VP_CZ = $VP_DIST
+$VP_DX = $VP_DY
+$VP_SPEED = $VP_STX
+$VP_STY = $VP_STZ
+$VP_UDIST = $VP_UX
+$VP_UY = $VP_UZ
+$VP_X = $VP_X2
+$VP_X3 = $VP_Y
+$VP_Y2 = $VP_Y3
+$VP_Z = $VP_Z2
+$VP_RBX = $VP_RBY
+$VP_RBZ = $VP_RBD
+$VP_HEAD = $VP_TX
+$VP_TY = $VP_TY
+$VP_F001 = $VP_F002
+$VP_F003 = $VP_F004
+$VP_F005 = $VP_F006
+$VP_F007 = $VP_F008
+$VP_F009 = $VP_F010
+$VP_F011 = $VP_F012
+$VP_F013 = $VP_F014
+$VP_F015 = $VP_F016
+$VP_F017 = $VP_F018
+$VP_F019 = $VP_F020
+$VP_F021 = $VP_F022
+$VP_F023 = $VP_F024
+$VP_F025 = $VP_F026
+$VP_F027 = $VP_F028
+$VP_F029 = $VP_F030
+$VP_F031 = $VP_F032
+$VP_F033 = $VP_F034
+$VP_F035 = $VP_F036
+$VP_F037 = $VP_F038
+$VP_F039 = $VP_F040
+$VP_F041 = $VP_F042
+$VP_F043 = $VP_F044
+$VP_F045 = $VP_F046
+$VP_F047 = $VP_F048
+$VP_F049 = $VP_F050
+$VP_F051 = $VP_F052
+$VP_F053 = $VP_F054
+$VP_F055 = $VP_F056
+$VP_F057 = $VP_F058
+$VP_F059 = $VP_F060
+$VP_F061 = $VP_F062
+$VP_F063 = $VP_F064
+$VP_F065 = $VP_F066
+$VP_F067 = $VP_F068
+$VP_F069 = $VP_F070
+$VP_F071 = $VP_F072
+$VP_F073 = $VP_F074
+$VP_F075 = $VP_F076
+$VP_F077 = $VP_F078
+$VP_F079 = $VP_F080
+// =====================================================================
+//  END OF THE FROZEN PART
+// =====================================================================

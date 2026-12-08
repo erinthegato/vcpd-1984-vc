@@ -42,6 +42,13 @@ WORK = Path(os.environ.get("VCPD_BUILD") or Path(tempfile.gettempdir()) / "vcpd_
 VOICE_DIR = HERE / "voice"
 SCRIPT = HERE / "vcpd1984_vc.txt"      # goes in MAIN: settings + off-duty loop
 SHIFT = HERE / "vcpd_shift.txt"        # the shift: added as a new mission
+SETUP = HERE / "vcpd_setup.txt"        # background jobs (islands...): another new mission
+SPARES = HERE / "vcpd_spares.txt"      # two empty missions kept for the future
+# The VCPD missions added after the game's last one, in order: (label, file).
+# Never change how many there are: the number of missions is part of what
+# old saves need to stay the same.
+MISSIONS = [("VP_MISSION", "vcpd_shift.txt"), ("VP_SETUP", "vcpd_setup.txt"),
+            ("VP_SPARE1", "vcpd_spares.txt"), ("VP_SPARE2", None)]
 TEXT = HERE / "vcpd_text.txt"
 
 # The voice lines, in the order the script numbers them ($VP_VOICE 1-18).
@@ -118,10 +125,10 @@ def inject(decompiled):
     """Add VCPD 1984 to a decompiled main.scm text (Sanny Builder 4 layout):
       - the MAIN part: a start line under the first start_new_script, and
         an include of vcpd1984_vc.txt just above "Mission 0"
-      - the shift as a NEW MISSION after the game's last one: one more in
-        DEFINE MISSIONS, a DEFINE MISSION line for @VP_MISSION, and an
-        include of vcpd_shift.txt at the very end
-    The start line passes the new mission's number to the off-duty loop."""
+      - 4 NEW MISSIONS after the game's last one (shift, setup, 2 spares):
+        DEFINE MISSIONS +4, a DEFINE MISSION line for each, and their
+        includes at the very end
+    The start line passes the 4 mission numbers to the off-duty loop."""
     if "VCPD_START" in decompiled or "VP_MISSION" in decompiled:
         raise ValueError("this main.scm already contains VCPD 1984")
     lines = decompiled.splitlines()
@@ -152,16 +159,21 @@ def inject(decompiled):
     if starter < last_def:
         raise ValueError("unexpected layout: a start_new_script line comes before the DEFINE lines")
 
-    lines[count_at] = f"DEFINE MISSIONS {count + 1}"
+    numbers = [count + k for k in range(len(MISSIONS))]
+    lines[count_at] = f"DEFINE MISSIONS {count + len(MISSIONS)}"
+    tail = []
+    for (label, inc), n in zip(MISSIONS, numbers):
+        if inc:
+            tail += ["", f"//-------------Mission {n}---------------", f"// VCPD 1984 ({inc})",
+                     "{$INCLUDE " + inc + "}"]
     out = (lines[:last_def + 1]
-           + [f"DEFINE MISSION {count} AT @VP_MISSION          // VCPD 1984 shift"]
+           + [f"DEFINE MISSION {n} AT @{label}          // VCPD 1984" for (label, _), n in zip(MISSIONS, numbers)]
            + lines[last_def + 1:starter + 1]
-           + [f"start_new_script @VCPD_START {count}"]
+           + ["start_new_script @VCPD_START " + " ".join(map(str, numbers))]
            + lines[starter + 1:mission0]
            + ["", "{$INCLUDE vcpd1984_vc.txt}", ""]
            + lines[mission0:]
-           + ["", f"//-------------Mission {count}---------------", "// VCPD 1984 shift",
-              "{$INCLUDE vcpd_shift.txt}"])
+           + tail)
     return "\n".join(out) + "\n"
 
 
@@ -458,7 +470,8 @@ def main():
             fail(f"Windows won't let me replace {WORK / f}. Close Sanny Builder if it's open, then run again.")
     shutil.copyfile(original_scm, WORK / "original.scm")
     shutil.copyfile(SCRIPT, WORK / "vcpd1984_vc.txt")
-    shutil.copyfile(SHIFT, WORK / "vcpd_shift.txt")
+    for f in (SHIFT, SETUP, SPARES):
+        shutil.copyfile(f, WORK / f.name)
     run_sanny(sanny, "--decompile", WORK / "original.scm", WORK / "decompiled.txt")
     if not (WORK / "decompiled.txt").exists():
         fail("Sanny Builder couldn't decompile main.scm. Open Sanny once, set the mode to GTA Vice City, close it, and try again.")

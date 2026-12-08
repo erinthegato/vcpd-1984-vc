@@ -18,6 +18,7 @@ Commands (python vc_modkit.py -h):
   audio-list <gtavc> [filter]              List audio files and their format (for voice lines)
   audio-scan <gtavc> <out.txt>             Save every audio file name + format (for the private build)
   scm-sizes  <main.scm>                    MAIN and mission sizes vs. the game's limits
+  save-compat <old.scm> <new.scm>          Will saves made with old.scm still load with new.scm?
 
 Standard library only - no pip install needed.
 """
@@ -370,14 +371,57 @@ def cmd_scm_sizes(a):
         print("  [FAIL] MAIN is too big: the game would cut off its end and crash.")
         ok = False
     if info["count"]:
-        last = info["sizes"][-1]
-        print(f"Missions: {info['count']}, largest {info['largest']:,} bytes of {MISSION_LIMIT:,}; "
-              f"last mission (VCPD shift once installed): "
-              f"{'at most ' if info['last_is_estimate'] else ''}{last:,} bytes")
+        print(f"Missions: {info['count']}, largest {info['largest']:,} bytes of {MISSION_LIMIT:,}")
+        if info["count"] >= 4:
+            s = info["sizes"][-4:]
+            print(f"VCPD missions (the last 4): shift {s[0]:,}, setup {s[1]:,}, spare 1 {s[2]:,}, "
+                  f"spare 2 {'at most ' if info['last_is_estimate'] else 'about '}{s[3]:,} bytes "
+                  "(the last one includes Sanny's extra info)")
         if info["largest"] > MISSION_LIMIT or max(info["sizes"]) > MISSION_LIMIT:
             print("  [FAIL] a mission is bigger than the game's mission space.")
             ok = False
     return 0 if ok else 1
+
+
+def save_compat(old, new):
+    """Compare two compiled main.scm files. Returns a list of reasons why saved
+    games from `old` won't work with `new` (empty list = they will).
+    A VC save stores the variable space and where each running script is in
+    MAIN, so those must stay byte-for-byte the same. Missions can change."""
+    a, b = Path(old).read_bytes(), Path(new).read_bytes()
+
+    def parts(d):
+        var_end = struct.unpack("<i", d[3:7])[0]
+        seg3 = struct.unpack("<i", d[var_end + 3:var_end + 7])[0]
+        main_size = struct.unpack("<i", d[seg3 + 8:seg3 + 12])[0]
+        count = struct.unpack("<h", d[seg3 + 16:seg3 + 18])[0]
+        code = seg3 + 20 + 4 * count
+        return var_end, d[var_end:seg3], count, main_size, d[code:main_size]
+
+    va, ma, ca, sa, ka = parts(a)
+    vb, mb, cb, sb, kb = parts(b)
+    why = []
+    if va != vb:
+        why.append(f"the variable space changed ({va} -> {vb} bytes): a variable was added or removed")
+    if ma != mb:
+        why.append("the list of object models used by the script changed")
+    if ca != cb:
+        why.append(f"the number of missions changed ({ca} -> {cb})")
+    if sa != sb:
+        why.append(f"MAIN changed size ({sa} -> {sb} bytes)")
+    elif ka != kb:
+        first = next(i for i in range(len(ka)) if ka[i] != kb[i])
+        why.append(f"MAIN code changed (first difference {first} bytes into the code)")
+    return why
+
+
+def cmd_save_compat(a):
+    why = save_compat(a.old, a.new)
+    if why:
+        print("Old saves: start a NEW GAME (" + "; ".join(why) + ")")
+        return 1
+    print("Old saves: keep working (variables, MAIN and the mission count are unchanged)")
+    return 0
 
 
 def cmd_check(a):
@@ -472,6 +516,7 @@ def build_parser():
     add("audio-list", cmd_audio_list, "folder", "filter?")
     add("audio-scan", cmd_audio_scan, "folder", "out_file")
     add("scm-sizes", cmd_scm_sizes, "scm")
+    add("save-compat", cmd_save_compat, "old", "new")
     return p
 
 

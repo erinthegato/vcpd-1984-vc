@@ -1,4 +1,4 @@
-# VCPD 1984 for GTA Vice City (Vita) — v0.10.1
+# VCPD 1984 for GTA Vice City (Vita) — v0.11
 
 A realistic police patrol mod for the Vice City PC game data, played on the Vita.
 You clock in, get a cruiser and a partner, take dispatched calls, run traffic
@@ -20,8 +20,10 @@ GTA Vice City).
    press Enter. Optional: connect the Vita in VitaShell (USB) and drag the
    Vita's `gtavc` folder in too (e.g. `E:\data\rt\gtavc`), so the files are
    copied over for you. Otherwise press Enter.
-3. Start a **new game** on the Vita, walk to a **police station** (light blue blip on the radar),
-   stand in the marker at the door and press **L + Up**.
+3. Start a **new game** on the Vita (v0.11 needs one last new game - see
+   "Saved games" below). A few seconds after the intro, all islands open.
+   Walk to a **police station** (light blue blip on the radar), stand in the
+   marker at the door and press **L + Up**.
 
 The installer finds Sanny Builder itself, backs up everything first, adds the
 text, installs the dispatch voice, decompiles your **original** `main.scm`,
@@ -37,7 +39,7 @@ game can only play audio from its built-in list of names, so the installer
 uses names that have no file in your game. A line whose file is missing from
 the `voice` folder is just skipped (that message shows as text only). If there aren't enough, it asks
 before replacing any game audio (the "bust" set) and you can say no. Turn the
-voice off in the SETTINGS block: `$VP_VOICEON = 0`.
+voice off in the SETTINGS block (top of `vcpd_shift.txt`): `$VP_VOICEON = 0`.
 
 ## What's in the zip
 
@@ -45,13 +47,15 @@ voice off in the SETTINGS block: `$VP_VOICEON = 0`.
 | --- | --- |
 | `INSTALL.bat` / `UNINSTALL.bat` | One-click install and removal |
 | `install.py` | The installer itself |
-| `vcpd1984_vc.txt` | Settings and the off-duty loop (goes in MAIN; Sanny Builder 4) |
-| `vcpd_shift.txt` | The whole shift: calls, stops, MDT, radio, court (added as a new mission) |
+| `vcpd1984_vc.txt` | The off-duty loop (goes in MAIN). **Frozen** - see "Saved games" |
+| `vcpd_shift.txt` | SETTINGS and the whole shift: locker room, calls, stops, MDT, radio, court (a new mission) |
+| `vcpd_setup.txt` | Background jobs, e.g. opening the islands (a new mission) |
+| `vcpd_spares.txt` | Two empty missions kept for the future |
 | `vcpd_text.txt` | All on-screen text (153 keys) |
 | `voice/` | The 18 dispatch voice lines (WAV and MP3) |
 | `vcpd_voice.txt` | Stand-in voice section for manual builds (text only) |
 | `sfx_mission_names.txt` | The game's mission-audio names (from Sanny Builder's library) |
-| `vc_modkit.py` | Tool: check, backup, install, text, IMG files, audio-list, scm-sizes |
+| `vc_modkit.py` | Tool: check, backup, install, text, IMG files, audio-list, scm-sizes, save-compat |
 | `script_lint.py`, `test_*.py` | Checks and tests |
 
 ## Manual install (if you'd rather do it by hand)
@@ -64,29 +68,30 @@ voice off in the SETTINGS block: `$VP_VOICEON = 0`.
    `python vc_modkit.py gxt-add C:\vita\gtavc vcpd_text.txt`
    (makes a backup zip first, then checks the new file reads back correctly)
 4. **Add the script in Sanny Builder 4** (edit mode: GTA Vice City). The mod
-   has two parts: a small one in MAIN and the shift as a **new mission** (the
-   game only loads the first 225,512 bytes of MAIN, so the big part can't go
-   there). The example numbers are for the normal game with 97 missions
+   has a small part in MAIN and **four new missions** (shift, setup, two
+   spares). The example numbers are for the normal game with 97 missions
    (0–96); use your own if they differ.
    1. Open `gtavc\data\main.scm` (Sanny decompiles it) and save it as text
-      in the folder with `vcpd1984_vc.txt` and `vcpd_shift.txt`.
-   2. At the top, change `DEFINE MISSIONS 97` to `DEFINE MISSIONS 98`, and
+      in the folder with the mod's `.txt` files.
+   2. At the top, change `DEFINE MISSIONS 97` to `DEFINE MISSIONS 101`, and
       under the last line (`DEFINE MISSION 96 AT @COKERUN`) add:
-      `DEFINE MISSION 97 AT @VP_MISSION`
+      `DEFINE MISSION 97 AT @VP_MISSION`, `DEFINE MISSION 98 AT @VP_SETUP`,
+      `DEFINE MISSION 99 AT @VP_SPARE1`, `DEFINE MISSION 100 AT @VP_SPARE2`
    3. Near the top of the MAIN section there's a list of lines that start scripts
-      (`start_new_script`). Under the first one add (97 = the new mission's number):
-      `start_new_script @VCPD_START 97`
+      (`start_new_script`). Under the first one add:
+      `start_new_script @VCPD_START 97 98 99 100`
    4. Just above the line `//-------------Mission 0---------------` add:
       `{$INCLUDE vcpd1984_vc.txt}`
-   5. At the very end of the file add these two lines:
-      `//-------------Mission 97---------------` and `{$INCLUDE vcpd_shift.txt}`
+   5. At the very end of the file add `//-------------Mission 97---------------`
+      and `{$INCLUDE vcpd_shift.txt}`, then `//-------------Mission 98---------------`
+      and `{$INCLUDE vcpd_setup.txt}`, then `{$INCLUDE vcpd_spares.txt}`.
    6. Copy `vcpd_voice.txt` next to it too, then press **F6** (compile).
       If Sanny shows an error, see Troubleshooting.
 5. **Install the compiled script:**
    `python vc_modkit.py install C:\vita\gtavc path\to\main.scm`
 6. **Copy back to the Vita:** `data/main.scm` and `text/american.gxt`
    (plus `models/gta3.dir` and `gta3.img` if you changed textures).
-7. **Start a new game.** A changed `main.scm` doesn't load old saves.
+7. **Start a new game** the first time you install v0.11 (see "Saved games").
 
 Undo anything with `python vc_modkit.py restore C:\vita\gtavc <backup zip>`.
 Backups are saved in a `vc_backups` folder next to `gtavc`.
@@ -95,7 +100,8 @@ Backups are saved in a `vc_backups` folder next to `gtavc`.
 
 ```mermaid
 flowchart LR
-  A[L + Up at a police station: clock in] --> B[Patrol]
+  A[L + Up at a police station: clock in] --> LR[Locker room: loadout, armour, car, uniform]
+  LR --> B[Patrol]
   B --> C[Dispatch call]
   C --> D{What call?}
   D -->|Reckless driver| E[Follow 3 s within 14 m: pull over]
@@ -149,6 +155,28 @@ flowchart LR
 | L + Right | Felony stop during a pursuit (4–25 m away) |
 | L + Left (on foot, on duty) | Mark your station here, for booking prisoners |
 | Triangle | Arrest (on foot, within 3 m) |
+
+**Locker room (every clock-in):** Up/Down pick a row, Left/Right change it,
+Cross = start the shift, Circle = standard kit. Your choice is remembered.
+- **Loadout:** Patrol (nightstick + pistol), Shotgun (+ pump shotgun) or SMG (+ MP5).
+- **Body armour:** off / on (full vest).
+- **Vehicle:** patrol car, or the unmarked **Vice Squad Cheetah**.
+- **Police uniform:** off / on. Tommy changes into the game's own police
+  uniform (the outfit the story gives you), the way the game changes clothes.
+  After the shift he changes back into his street clothes.
+
+**Islands:** a few seconds after a new game starts (after the intro), all
+islands open, exactly as when you pass "Phnom Penh '86": bridges and roads
+open, barriers gone, the storm stops, mainland hospitals and police stations
+become restart points. The story itself isn't touched: you still play
+"Phnom Penh '86" later (passing it simply does the same things again, which
+is harmless). Two things to know:
+- Visiting the golf club before you've passed "Phnom Penh '86" switches the
+  traffic on two bridge roads off again (the game's own golf club script does
+  that). You can still drive over; there's just less traffic until you pass
+  that mission.
+- Some side missions (paramedic, firefighter, vigilante) still pick places on
+  the first island only until you pass "Phnom Penh '86" - that's the game.
 
 **Calls** (odds): stolen car 12%, reckless driver 12%, DUI 11%, robbery on
 foot 10%, domestic disturbance 10%, shoplifter 10%, burglary 8%, shots fired
@@ -251,7 +279,44 @@ car $50, armed suspect down $100, robbery crew down $300, conviction $75.
 
 **Tuning:** all the main numbers (call timing, chances, pay, ticket share,
 court odds, how much damage disables a car) are in the SETTINGS block at the
-top of `vcpd1984_vc.txt`, each with a comment. Change them, recompile, and start a new game.
+top of `vcpd_shift.txt`, each with a comment. Change them and reinstall -
+your saved game keeps working. They're applied when a shift starts and ends
+(so `$VP_STNONLY` and `$VP_DEBUG` reach the off-duty loop after your next shift).
+
+## Saved games (read this before changing the code)
+
+A Vice City save remembers the game's variables and where each running
+script is inside MAIN. Until v0.10, every update changed MAIN, so you needed a
+new game each time. **v0.11 needs one last new game; future updates usually won't.**
+
+How it works now:
+- The part in MAIN (`vcpd1984_vc.txt`) is **frozen**: the off-duty loop,
+  the station markers, the reports, the background-job timer and starting
+  the missions. It never changes.
+- Everything else lives in the 4 VCPD missions (`vcpd_shift.txt`,
+  `vcpd_setup.txt`, `vcpd_spares.txt`). You can't save during a mission, so
+  missions can change freely. Settings live there too.
+- **Variables:** Sanny Builder places each variable in the order the code
+  *first uses* it (an `int`/`float` line alone reserves nothing - tested with
+  real compiles). So the PINNED VARIABLES block at the bottom of
+  `vcpd1984_vc.txt` uses every VCPD variable once, plus 400 spare whole-number
+  (`$VP_I001`...) and 80 spare decimal (`$VP_F001`...) variables. That fixes
+  where every variable lives and how big the variable space is.
+- **Need a new variable?** Rename a spare in two places in `vcpd1984_vc.txt`:
+  its `int`/`float` line and its line in the PINNED block. Never add a new
+  name (`script_lint.py` fails if you do) and never use a numbered variable
+  like `$9999` higher than the game's own.
+- Also don't use a new **object** model (e.g. `#BARREL4`) that the game's
+  script doesn't already use: that changes a list in front of MAIN.
+- **Background jobs:** the off-duty loop starts the setup mission by itself
+  (15 s after a new game, then every 5 minutes, only when you could start a
+  mission yourself). Future versions put new one-time jobs there.
+- **Check it:** `python vc_modkit.py save-compat old_main.scm new_main.scm`
+  says whether saves from the old build work with the new one. The GitHub
+  build compiles twice (with a changed setting and new code in the shift) and
+  fails if MAIN or the variables move; the private build compares with the
+  previous release and says "Old saves: keep working" or "start a NEW GAME"
+  in the release notes.
 
 **Booking prisoners:** once per save, stand at a VCPD station door while on
 duty and press **L + Left** to mark it. After an arrest the suspect walks to
@@ -342,11 +407,13 @@ with a full IMG editor on the PC.
 | Sanny: wrong parameter on a line | Send me the error text and line. Every command was checked against Sanny's library, so it's most likely a variable-type issue |
 | Text shows as a key like `VP_ON` | `gxt-add` wasn't run, or the old `american.gxt` was copied to the Vita |
 | Nothing happens on L + Up | The Vita build maps buttons differently. Change the key numbers in the script (4 = L1, 8 = Up …) |
-| Game crashes at a new game | Restore the backup, then check the manual steps 2–5 (DEFINE lines, start line with the mission number, both INCLUDE lines) |
+| Game crashes at a new game | Restore the backup, then check the manual steps 2–5 (DEFINE lines, start line with the 4 mission numbers, all INCLUDE lines) |
+| Game crashes loading a save after an update | That update moved MAIN or the variables: check the release notes / `save-compat`, start a new game |
 | Game crashes when you press L + Up | Check `vc_modkit.py scm-sizes`: the last mission is the shift and must be under 35,000 bytes. Turn on `$VP_DEBUG` and note the last step number |
 | Partner stands still | Opcode 01DF (follow) may differ in your build. Remove the partner-follow block; he still rides with you |
 
-Before compiling, you can run `python script_lint.py vcpd1984_vc.txt vcpd_shift.txt vcpd_text.txt`.
+Before compiling, you can run
+`python script_lint.py vcpd1984_vc.txt vcpd_shift.txt vcpd_setup.txt vcpd_spares.txt vcpd_text.txt`.
 After compiling, `python vc_modkit.py scm-sizes main.scm` shows how much MAIN
 and mission space is used.
 
@@ -354,22 +421,36 @@ and mission space is used.
 
 Sanny Builder runs on Windows, so this hasn't been compiled or played yet.
 What has been checked:
-- All 103 commands match Sanny Builder's official Vice City command library
+- All 118 commands match Sanny Builder's official Vice City command library
   (name, number of inputs and outputs, and their order).
-- `script_lint.py`: all 403 labels and 153 text keys match, and the shift
-  mission never jumps into MAIN (or the other way round).
+- `script_lint.py`: all 459 labels and 167 text keys match, the missions
+  never jump into MAIN (or the other way round), and every variable is pinned.
 - Button, ped type and weapon numbers match the library's lists.
 - Deepest chain of nested script calls: 5, counting the mission's own (the game allows 6).
 - The GitHub build compiles it with the real Sanny Builder, and the private
   build compiles it into your own main.scm and checks the sizes.
 
-Still to confirm on the Vita: how the Records page text looks (size and
+Still to confirm on the Vita: that the islands open after the intro (and the
+gate in Little Havana opens), the locker room text, the police uniform
+change, that the Vice Squad Cheetah has lights and siren, how the Records page text looks (size and
 position), that the hit-and-run victim lies down (the script sets their
 health to 0), that the shift starts as a mission (L + Up),
 that dying or getting busted on duty ends it cleanly, the button mapping of
 your build, and that the
 model names `#HMYST`, `#STALLION`, `#MEDIC`, `#ENFORCER`, `#SWAT`, `#POLMAV`
 exist in your `data` files, and that `get_random_car_of_type_in_area` with model -1 picks any car.
+
+## Changes in v0.11
+- **This update needs a new game; future updates usually won't.** MAIN is
+  frozen and every variable has a fixed place (see "Saved games").
+- Settings moved to the top of `vcpd_shift.txt`.
+- **Locker room** at clock-in: loadout (patrol / shotgun / SMG), body
+  armour, patrol car or unmarked Vice Squad Cheetah, police uniform.
+  Remembered for the next shift. Debug step 64 after it.
+- **All islands open** a few seconds after a new game (the game's own
+  "Phnom Penh '86" unlock, without the story parts). Debug step 70.
+- New `vcpd_setup.txt` mission for background jobs, plus two spare missions.
+- `vc_modkit.py save-compat` and build checks that old saves keep working.
 
 ## Changes in v0.10.1
 - **Clock in at a police station:** the four stations (Vice Point, Washington Beach,

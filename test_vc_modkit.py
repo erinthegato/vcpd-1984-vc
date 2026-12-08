@@ -144,5 +144,41 @@ class ScmSizeTests(unittest.TestCase):
             self.assertTrue(info["last_is_estimate"])
             self.assertEqual(mk.main(["scm-sizes", str(p)]), 0)
 
+
+def fake_scm(var_bytes=16, main_code=b"MAINCODE", missions=(b"M1" * 10, b"M2" * 5)):
+    import struct
+    seg1 = b"\x02\x00\x01" + struct.pack("<i", 7 + var_bytes) + b"\0" * var_bytes
+    seg2_at = len(seg1)
+    seg2 = b"\x02\x00\x01" + struct.pack("<i", seg2_at + 16) + b"\0" * 9
+    seg3_at = seg2_at + len(seg2)
+    n = len(missions)
+    code_at = seg3_at + 20 + 4 * n
+    main_size = code_at + len(main_code)
+    offs, pos = [], main_size
+    for m in missions:
+        offs.append(pos)
+        pos += len(m)
+    seg3 = (b"\x02\x00\x01" + struct.pack("<i", code_at) + b"\0"
+            + struct.pack("<iihh", main_size, max(map(len, missions)), n, 0)
+            + b"".join(struct.pack("<i", o) for o in offs))
+    return seg1 + seg2 + seg3 + main_code + b"".join(missions)
+
+
+class SaveCompatTests(unittest.TestCase):
+    def check(self, old, new):
+        with tempfile.TemporaryDirectory() as d:
+            a, b = Path(d) / "a.scm", Path(d) / "b.scm"
+            a.write_bytes(old)
+            b.write_bytes(new)
+            return mk.save_compat(a, b)
+
+    def test_mission_changes_keep_saves(self):
+        self.assertEqual(self.check(fake_scm(), fake_scm(missions=(b"X" * 99, b"Y" * 3))), [])
+
+    def test_main_or_variables_or_count_break_saves(self):
+        self.assertTrue(self.check(fake_scm(), fake_scm(main_code=b"MAINCODF")))
+        self.assertTrue(self.check(fake_scm(), fake_scm(var_bytes=20)))
+        self.assertTrue(self.check(fake_scm(), fake_scm(missions=(b"A", b"B", b"C"))))
+
 if __name__ == "__main__":
     unittest.main()

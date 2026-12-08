@@ -12,7 +12,8 @@ import wave
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PACKAGE_FILES = ["install.py", "vc_modkit.py", "vcpd1984_vc.txt", "vcpd_shift.txt", "vcpd_text.txt",
+PACKAGE_FILES = ["install.py", "vc_modkit.py", "vcpd1984_vc.txt", "vcpd_shift.txt", "vcpd_setup.txt",
+                 "vcpd_spares.txt", "vcpd_text.txt",
                  "vcpd_voice.txt", "sfx_mission_names.txt"]
 
 # What Sanny Builder 4 writes when it decompiles Vice City's main.scm
@@ -84,10 +85,12 @@ if "--compile" in args:
     src = Path(args[args.index("--compile") + 1])
     out = Path(args[args.index("--compile") + 2])
     text = src.read_text()
-    ok = ("start_new_script @VCPD_START 3" in text and "{$INCLUDE vcpd1984_vc.txt}" in text
-          and "DEFINE MISSIONS 4" in text and "DEFINE MISSION 3 AT @VP_MISSION" in text
-          and text.rstrip().endswith("{$INCLUDE vcpd_shift.txt}")
-          and all((src.parent / f).exists() for f in ("vcpd1984_vc.txt", "vcpd_shift.txt", "vcpd_voice.txt")))
+    ok = ("start_new_script @VCPD_START 3 4 5 6" in text and "{$INCLUDE vcpd1984_vc.txt}" in text
+          and "DEFINE MISSIONS 7" in text and "DEFINE MISSION 3 AT @VP_MISSION" in text
+          and "DEFINE MISSION 4 AT @VP_SETUP" in text and "DEFINE MISSION 6 AT @VP_SPARE2" in text
+          and text.rstrip().endswith("{$INCLUDE vcpd_spares.txt}")
+          and all((src.parent / f).exists() for f in ("vcpd1984_vc.txt", "vcpd_shift.txt", "vcpd_setup.txt",
+                                                       "vcpd_spares.txt", "vcpd_voice.txt")))
     if fail or not ok:
         (src.parent / "compile.log").write_text("Error 0033: unknown label @VP_SAY (line 812)")
     else:
@@ -256,18 +259,20 @@ class PieceTests(unittest.TestCase):
     def test_inject(self):
         out = self.inst.inject(DECOMPILED)
         lines = out.splitlines()
-        # header: one more mission, defined right after the last one
-        self.assertIn("DEFINE MISSIONS 4", lines)
+        # header: four more missions, defined right after the last one
+        self.assertIn("DEFINE MISSIONS 7", lines)
         i = next(n for n, l in enumerate(lines) if l.startswith("DEFINE MISSION 2 AT"))
-        self.assertTrue(lines[i + 1].startswith("DEFINE MISSION 3 AT @VP_MISSION"))
-        # MAIN: start line right under the first start_new_script, with the mission number
+        self.assertEqual([l.split()[4] for l in lines[i + 1:i + 5]],
+                         ["@VP_MISSION", "@VP_SETUP", "@VP_SPARE1", "@VP_SPARE2"])
+        # MAIN: start line right under the first start_new_script, with the 4 mission numbers
         j = lines.index("start_new_script @OTHER")
-        self.assertEqual(lines[j + 1], "start_new_script @VCPD_START 3")
+        self.assertEqual(lines[j + 1], "start_new_script @VCPD_START 3 4 5 6")
         self.assertLess(out.index("{$INCLUDE vcpd1984_vc.txt}"), out.index("Mission 0"))
-        # the shift goes at the very end, after the last mission, under its own marker
+        # the missions go at the very end, after the last game mission, in order
         self.assertLess(out.index("//-------------Mission 2"), out.index("//-------------Mission 3"))
-        self.assertEqual(lines[-1], "{$INCLUDE vcpd_shift.txt}")
-        self.assertEqual(out.count("{$INCLUDE"), 2)
+        self.assertLess(out.index("{$INCLUDE vcpd_shift.txt}"), out.index("{$INCLUDE vcpd_setup.txt}"))
+        self.assertEqual(lines[-1], "{$INCLUDE vcpd_spares.txt}")
+        self.assertEqual(out.count("{$INCLUDE"), 4)
         with self.assertRaises(ValueError):
             self.inst.inject(out)                          # already installed
         with self.assertRaises(ValueError):
@@ -289,7 +294,8 @@ class PieceTests(unittest.TestCase):
         import script_lint
         full = Path(tempfile.mkdtemp()) / "full.txt"
         full.write_text((HERE / "vcpd1984_vc.txt").read_text() + (HERE / "vcpd_shift.txt").read_text()
-                        + self.inst.voice_script([f"v{i}" for i in range(1, 19)]))
+                        + self.inst.voice_script([f"v{i}" for i in range(1, 19)])
+                        + (HERE / "vcpd_setup.txt").read_text() + (HERE / "vcpd_spares.txt").read_text())
         problems, *_ = script_lint.lint(str(full), str(HERE / "vcpd_text.txt"))
         self.assertEqual(problems, [])
         bad = Path(full.parent) / "bad.txt"

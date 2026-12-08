@@ -26,8 +26,9 @@ jobs:
           python - <<'EOF'
           import install
           names = [f"vp{i:02d}" for i in range(1, len(install.VOICE_LINES) + 1)]
-          full = (open("vcpd1984_vc.txt", encoding="utf-8").read()
-                  + open("vcpd_shift.txt", encoding="utf-8").read() + install.voice_script(names))
+          read = lambda f: open(f, encoding="utf-8").read()
+          full = (read("vcpd1984_vc.txt") + read("vcpd_shift.txt") + install.voice_script(names)
+                  + read("vcpd_setup.txt") + read("vcpd_spares.txt"))
           open("full_script.txt", "w", encoding="utf-8").write(full)
           EOF
 
@@ -82,65 +83,66 @@ jobs:
           if (-not $exe) { throw "sanny.exe not found in $($zip.Name)" }
           "exe=$($exe.FullName)" >> $env:GITHUB_OUTPUT
 
-      - name: Compile the mod against a stand-in main.scm
+      - name: Compile the mod against a stand-in main.scm (twice)
         if: steps.sanny.outputs.skip == 'false'
         shell: pwsh
         env:
           VCPD_NO_PAUSE: "1"
         run: |
-          New-Item -ItemType Directory -Force build | Out-Null
-          # the same inject step INSTALL.bat uses: MAIN part + the shift as a new mission,
-          # and a voice section with all the voice lines (real mission-audio names)
-          python -c "import install; from pathlib import Path; Path('build/main.txt').write_text(install.inject(Path('ci/stub_main.txt').read_text()))"
-          if ($LASTEXITCODE) { throw "inject failed" }
-          python -c "import install; from pathlib import Path; n=[l for l in Path('sfx_mission_names.txt').read_text().split() if not l.startswith('#') and len(l) <= 7]; Path('build/vcpd_voice.txt').write_text(install.voice_script(n[:len(install.VOICE_LINES)]))"
-          if ($LASTEXITCODE) { throw "voice section failed" }
           # GitHub's server has no game installed, so Sanny Builder can't look up
           # model names (#POLICE ...). For this compile CHECK only, swap them for
           # numbers. INSTALL.bat on your PC compiles with the real names.
-          $ids = @{ POLICE=156; ENFORCER=157; AMBULAN=146; STALLION=169; POLMAV=227;
-                    COP=1; SWAT=2; MEDIC=5; COLT45=274; NITESTICK=264 }
-          foreach ($f in @("vcpd1984_vc.txt", "vcpd_shift.txt")) {
-            $text = Get-Content $f -Raw
-            $text = [regex]::Replace($text, '#([A-Z_][A-Z0-9_]*)', {
-                param($m) if ($ids.ContainsKey($m.Groups[1].Value)) { "$($ids[$m.Groups[1].Value])" } else { "1" } })
-            Set-Content "build/$f" $text -NoNewline
-          }
-          $src = (Resolve-Path build/main.txt).Path
-          $out = Join-Path (Resolve-Path build).Path "main.scm"
-          Write-Host "Compiling $src -> $out"
-          $p = Start-Process -FilePath "${{ steps.unzip.outputs.exe }}" -PassThru -WorkingDirectory build `
-               -ArgumentList '--no-splash','--game','vc','-o','Editor::ShowReport','0','--compile',"`"$src`"","`"$out`""
-          if (-not $p.WaitForExit(45000)) {
-            # still running after 45 s: take a picture of the screen to see what it's waiting for
-            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-            $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
-            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
-            New-Item -ItemType Directory -Force diag | Out-Null
-            $bmp.Save("diag/sanny_screen.png")
-            Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object ProcessName, MainWindowTitle | Format-Table | Out-String | Write-Host
-          }
-          if (-not $p.WaitForExit(75000)) {
-            Stop-Process -Id $p.Id -Force
-            Get-ChildItem (Split-Path "${{ steps.unzip.outputs.exe }}") -Recurse -Include *.ini,*.log,*.json |
-              Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-5) } |
-              ForEach-Object { New-Item -ItemType Directory -Force diag | Out-Null; Copy-Item $_.FullName diag/ }
-            throw "Sanny Builder didn't finish within 2 minutes - it's probably waiting for a window nobody can click on GitHub's server. Compile with INSTALL.bat on your PC instead."
-          }
-          foreach ($log in @("build/compile.log", (Join-Path (Split-Path "${{ steps.unzip.outputs.exe }}") "compile.log"))) {
-            if ((Test-Path $log) -and (Get-Item $log).Length -gt 0) {
-              Get-Content $log
-              throw "Sanny Builder reported errors (above)."
+          $ids = @{ POLICE=156; ENFORCER=157; AMBULAN=146; STALLION=169; POLMAV=227; VICECHEE=236;
+                    COP=1; SWAT=2; MEDIC=5; COLT45=274; NITESTICK=264; CHROMEGUN=277; MP5LNG=284 }
+          $exe = "${{ steps.unzip.outputs.exe }}"
+          function Build($dir, [switch]$changed) {
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            # the same inject step INSTALL.bat uses: MAIN part + the VCPD missions,
+            # and a voice section with all the voice lines (real mission-audio names)
+            python -c "import install; from pathlib import Path; Path('$dir/main.txt').write_text(install.inject(Path('ci/stub_main.txt').read_text()))"
+            if ($LASTEXITCODE) { throw "inject failed" }
+            python -c "import install; from pathlib import Path; n=[l for l in Path('sfx_mission_names.txt').read_text().split() if not l.startswith('#') and len(l) <= 7]; Path('$dir/vcpd_voice.txt').write_text(install.voice_script(n[:len(install.VOICE_LINES)]))"
+            if ($LASTEXITCODE) { throw "voice section failed" }
+            foreach ($f in @("vcpd1984_vc.txt", "vcpd_shift.txt", "vcpd_setup.txt", "vcpd_spares.txt")) {
+              $text = Get-Content $f -Raw
+              $text = [regex]::Replace($text, '#([A-Z_][A-Z0-9_]*)', {
+                  param($m) if ($ids.ContainsKey($m.Groups[1].Value)) { "$($ids[$m.Groups[1].Value])" } else { "1" } })
+              if ($changed -and $f -eq "vcpd_shift.txt") {
+                # a typical update: a setting changed and some new code in the shift mission
+                $text = $text.Replace('$VP_FIRSTCALL = 30000', "`$VP_FIRSTCALL = 20000`n`$VP_CALLMIN = 40000`n`$VP_I001 = 1")
+              }
+              Set-Content "$dir/$f" $text -NoNewline
             }
+            $src = (Resolve-Path "$dir/main.txt").Path
+            $out = Join-Path (Resolve-Path $dir).Path "main.scm"
+            Write-Host "Compiling $src -> $out"
+            Remove-Item "$dir/compile.log", (Join-Path (Split-Path $exe) "compile.log") -ErrorAction SilentlyContinue
+            $p = Start-Process -FilePath $exe -PassThru -WorkingDirectory $dir `
+                 -ArgumentList '--no-splash','--game','vc','-o','Editor::ShowReport','0','--compile',"`"$src`"","`"$out`""
+            if (-not $p.WaitForExit(120000)) {
+              Stop-Process -Id $p.Id -Force
+              throw "Sanny Builder didn't finish within 2 minutes."
+            }
+            foreach ($log in @("$dir/compile.log", (Join-Path (Split-Path $exe) "compile.log"))) {
+              if ((Test-Path $log) -and (Get-Item $log).Length -gt 0) {
+                Get-Content $log
+                throw "Sanny Builder reported errors (above)."
+              }
+            }
+            if (-not (Test-Path $out)) { throw "No main.scm was produced." }
+            $b = [System.IO.File]::ReadAllBytes($out)
+            if ($b[0] -ne 2 -or $b[1] -ne 0) { throw "main.scm doesn't look compiled." }
+            Write-Host "Compiled OK: $($b.Length) bytes"
           }
-          if (-not (Test-Path build/main.scm)) { throw "No main.scm was produced." }
-          $b = [System.IO.File]::ReadAllBytes("build/main.scm")
-          if ($b[0] -ne 2 -or $b[1] -ne 0) { throw "main.scm doesn't look compiled." }
-          Write-Host "Compiled OK: $($b.Length) bytes"
-          # the stand-in MAIN is tiny; what matters here is the shift mission's size
+          Build build
+          # the stand-in MAIN is tiny; what matters here is the missions' sizes
           python vc_modkit.py scm-sizes build/main.scm
           if ($LASTEXITCODE) { throw "Too big for the game (see above)." }
+          # save-friendly updates: change a setting and add code in the shift
+          # mission, compile again - MAIN and the variables must stay identical
+          Build build2 -changed
+          python vc_modkit.py save-compat build/main.scm build2/main.scm
+          if ($LASTEXITCODE) { throw "A change in the shift mission moved MAIN or the variables: old saves would break." }
 
       - name: Save what Sanny Builder showed (if it got stuck)
         if: always() && steps.sanny.outputs.skip == 'false'
@@ -161,7 +163,7 @@ jobs:
       - name: Build the zip
         run: |
           mkdir -p dist/vcpd_vc
-          cp -r INSTALL.bat UNINSTALL.bat install.py vc_modkit.py vcpd1984_vc.txt vcpd_shift.txt vcpd_text.txt \
+          cp -r INSTALL.bat UNINSTALL.bat install.py vc_modkit.py vcpd1984_vc.txt vcpd_shift.txt vcpd_setup.txt vcpd_spares.txt vcpd_text.txt \
                 vcpd_voice.txt sfx_mission_names.txt script_lint.py test_install.py test_vc_modkit.py \
                 README.md voice tools dist/vcpd_vc/
           cd dist && zip -qr "VCPD_1984_VC_${GITHUB_REF_NAME//\//-}.zip" vcpd_vc

@@ -1,0 +1,25 @@
+//-------------Mission VCPD spare 1---------------
+// Two empty missions kept for the future, so new jobs can be added later
+// without changing the number of missions (that would break saves).
+:VP_SPARE1
+script_name 'VCPDS1'
+$ONMISSION = 1
+gosub @VP_SP1_RET
+$VP_HOOKMIS = 1
+$ONMISSION = 0
+mission_has_finished
+terminate_this_script
+:VP_SP1_RET
+return
+
+//-------------Mission VCPD spare 2---------------
+:VP_SPARE2
+script_name 'VCPDS2'
+$ONMISSION = 1
+gosub @VP_SP2_RET
+$VP_HOOKMIS = 1
+$ONMISSION = 0
+mission_has_finished
+terminate_this_script
+:VP_SP2_RET
+return
