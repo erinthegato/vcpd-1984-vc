@@ -16,6 +16,7 @@ Commands (python vc_modkit.py -h):
   img-put    <gtavc> <file>                Put an edited file back into gta3.img
   restore    <gtavc> <backup.zip>          Put a backup back
   audio-list <gtavc> [filter]              List audio files and their format (for voice lines)
+  audio-scan <gtavc> <out.txt>             Save every audio file name + format (for the private build)
 
 Standard library only - no pip install needed.
 """
@@ -310,6 +311,18 @@ def cmd_audio_list(a):
     return 0
 
 
+def cmd_audio_scan(a):
+    game = game_folder(a.folder)
+    folder = find(game, "audio")
+    if not folder.is_dir():
+        sys.exit("Error: no audio folder found in the gtavc folder.")
+    files = sorted(x for x in folder.iterdir() if x.is_file())
+    lines = [f"{x.name}\t{audio_info(x)}" for x in files]
+    Path(a.out_file).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Saved {len(files)} audio file names to {a.out_file}")
+    return 0
+
+
 # ---------- other commands ----------
 
 def looks_like_scm(path):
@@ -408,6 +421,7 @@ def build_parser():
     add("img-put", cmd_img_put, "folder", "file", out=True)
     add("restore", cmd_restore, "folder", "backup")
     add("audio-list", cmd_audio_list, "folder", "filter?")
+    add("audio-scan", cmd_audio_scan, "folder", "out_file")
     return p
 
 

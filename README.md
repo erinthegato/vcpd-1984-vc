@@ -1,4 +1,4 @@
-# VCPD 1984 for GTA Vice City (Vita) — v0.7
+# VCPD 1984 for GTA Vice City (Vita) — v0.8
 
 A realistic police patrol mod for the Vice City PC game data, played on the Vita.
 You clock in, get a cruiser and a partner, take dispatched calls, run traffic
@@ -116,8 +116,16 @@ flowchart LR
 | L + Left (on foot, on duty) | Mark your station here, for booking prisoners |
 | Triangle | Arrest (on foot, within 3 m) |
 
-**Calls** (odds): stolen car 18%, reckless driver 18%, DUI 15%, robbery on
-foot 15%, domestic disturbance 14%, shots fired 10%, armed robbery crew 10%.
+**Calls** (odds): stolen car 14%, reckless driver 14%, DUI 13%, robbery on
+foot 12%, domestic disturbance 12%, shoplifter 12%, shots fired 8%, officer
+needs assistance 8%, armed robbery crew 7%.
+
+- **Shoplifter:** at 25 m they either run (30%) or wait. Stop them (Cross),
+  search (they match the description, so no consent needed) to find the store
+  items, then arrest.
+- **Officer needs assistance:** a patrol car with its lights on and an officer
+  in a gunfight with an armed suspect. Take the shooter down; +$100 extra if
+  the officer survives.
 A new call comes 45–90 s after the last one closes (not while you have a
 prisoner in the car).
 
@@ -168,6 +176,9 @@ disable the car:
 - **Shoot out a tyre:** the car slows right down.
 - **Spike strip (radio):** dispatch puts one down ahead of the suspect; it hits
   15–30 s later and bursts both front tyres. One per pursuit.
+- **Roadblock (radio):** 10–20 s later two patrol cars block the road about
+  110 m ahead of the suspect (yellow blip). Half the drivers stop there and give
+  up (+$50, setting `$VP_RBP`); the rest smash through. One per pursuit.
 
 When the car is disabled, the driver gives up 60% of the time (+$50) or runs
 on foot.
@@ -192,7 +203,7 @@ safehouse (save after your shift — saving is blocked while on duty).
 
 **MDT pages:** 1 current call · 2 last ID/plate/breath check · 3 career rank and arrests.
 **Radio:** 10-8 in service · backup (1 cruiser, 2 officers) · EMS (ambulance) ·
-clear call · new cruiser (if yours is wrecked) · spike strip (pursuits only) · 10-42 end shift. One support
+clear call · new cruiser (if yours is wrecked) · spike strip and roadblock (pursuits only) · 10-42 end shift. One support
 unit at a time.
 
 **Shift report:** going 10-42 shows arrests, tickets, prisoners booked, felony
@@ -222,8 +233,16 @@ repo. Because that repo is private, the workflow needs a read-only token:
 
 Without the token, the compile job skips itself and the rest still runs.
 
-Your game files never go to GitHub: the final `main.scm` is still built on
-your PC by `INSTALL.bat`, from your own copy of the game.
+Your game files never go to this public repo. `INSTALL.bat` builds the final
+`main.scm` on your PC from your own copy of the game.
+
+**Private build (optional):** the private repo `vcpd-gamefiles` holds your own
+`main.scm`, `american.gxt` and `default.ide` and builds the modded files as a
+private Release. To rebuild it automatically after every push here, add a
+second secret `GAMEFILES_TOKEN`: a fine-grained token for `vcpd-gamefiles`
+only, with **Contents: Read and write**. Without it, this step is skipped.
+For voice lines in that build, run
+`python vc_modkit.py audio-scan <gtavc> audio_scan.txt` and upload the file there.
 
 ## Police textures and models
 
@@ -263,15 +282,21 @@ Before compiling, you can run `python script_lint.py vcpd1984_vc.txt vcpd_text.t
 
 Sanny Builder runs on Windows, so this hasn't been compiled or played yet.
 What has been checked:
-- All 80 commands match Sanny Builder's official Vice City command library
+- All 84 commands match Sanny Builder's official Vice City command library
   (name, number of inputs and outputs, and their order).
-- `script_lint.py`: all 269 labels and 97 text keys match.
+- `script_lint.py`: all 307 labels and 113 text keys match.
 - Button, ped type and weapon numbers match the library's lists.
 - Deepest chain of nested script calls: 5 (the game allows 6).
 
 Still to confirm on the Vita: the button mapping of your build, and that the
 model names `#HMYST`, `#STALLION`, `#MEDIC`, `#ENFORCER`, `#SWAT`, `#POLMAV`
 exist in your `data` files, and that `get_random_car_of_type_in_area` with model -1 picks any car.
+
+## Changes in v0.8
+- Roadblocks: new radio entry during vehicle pursuits (setting `$VP_RBP`).
+- New calls: shoplifter (search finds the store items) and officer needs assistance.
+- `vc_modkit.py audio-scan` for the private build's voice lines.
+- **Text changed:** the installer re-adds it automatically.
 
 ## Changes in v0.7
 - Your own stops: L + Cross stops the car ahead (cruiser) or starts a field contact (on foot).

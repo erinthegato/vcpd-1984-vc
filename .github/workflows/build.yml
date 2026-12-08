@@ -167,3 +167,21 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.zip
+
+  rebuild-private:
+    name: Ask the private game-files repo to rebuild
+    runs-on: ubuntu-latest
+    needs: [checks, compile]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Send "mod-updated" to erinthegato/vcpd-gamefiles
+        env:
+          GH_TOKEN: ${{ secrets.GAMEFILES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::GAMEFILES_TOKEN isn't set, so the private build won't start by itself."
+            exit 0
+          fi
+          gh api repos/erinthegato/vcpd-gamefiles/dispatches \
+            -f event_type=mod-updated -f "client_payload[ref]=$GITHUB_SHA"
+          echo "Private build started for $GITHUB_SHA"

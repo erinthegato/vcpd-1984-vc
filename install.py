@@ -244,13 +244,15 @@ def wav_format(path):
 
 def plan_voice_slots(audio_dir):
     """Pick 15 mission audio names: unused ones first, then the fallback group.
+    audio_dir is the game's audio folder, or a list of the file names in it.
     Returns (names, replaced, ext)."""
     valid = [l.strip() for l in (HERE / "sfx_mission_names.txt").read_text().splitlines()
              if l.strip() and not l.startswith("#")]
+    files = ([Path(n) for n in audio_dir] if isinstance(audio_dir, (list, tuple))
+             else [f for f in audio_dir.iterdir() if f.is_file()])
     present = {}
-    for f in audio_dir.iterdir():
-        if f.is_file():
-            present[f.stem.lower()] = f
+    for f in files:
+        present[f.stem.lower()] = f
     exts = {}
     for name in valid:
         f = present.get(name.lower())
