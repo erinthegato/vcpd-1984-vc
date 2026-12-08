@@ -87,7 +87,16 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
           Copy-Item ci/stub_main.txt build/main.txt
-          Copy-Item vcpd1984_vc.txt, vcpd_voice.txt build/
+          Copy-Item vcpd_voice.txt build/
+          # GitHub's server has no game installed, so Sanny Builder can't look up
+          # model names (#POLICE ...). For this compile CHECK only, swap them for
+          # numbers. INSTALL.bat on your PC compiles with the real names.
+          $ids = @{ POLICE=156; ENFORCER=157; AMBULAN=146; STALLION=169; POLMAV=227;
+                    COP=1; SWAT=2; MEDIC=5; COLT45=274; NITESTICK=264 }
+          $text = Get-Content vcpd1984_vc.txt -Raw
+          $text = [regex]::Replace($text, '#([A-Z_][A-Z0-9_]*)', {
+              param($m) if ($ids.ContainsKey($m.Groups[1].Value)) { "$($ids[$m.Groups[1].Value])" } else { "1" } })
+          Set-Content build/vcpd1984_vc.txt $text -NoNewline
           $src = (Resolve-Path build/main.txt).Path
           $out = Join-Path (Resolve-Path build).Path "main.scm"
           Write-Host "Compiling $src -> $out"
