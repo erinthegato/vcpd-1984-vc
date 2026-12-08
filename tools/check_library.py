@@ -10,7 +10,7 @@ from pathlib import Path
 LIB = json.load(open(sys.argv[2] if len(sys.argv) > 2 else "library/vc/vc.json"))
 BY_NAME = {c["name"].lower(): c for e in LIB["extensions"] for c in e["commands"]}
 VALUE = re.compile(r"'[^']*'|\$\w+|\d+@|#\w+|-?\d+\.\d+|-?\d+|@\w+")
-KEYWORDS = {"if", "jf", "jump", "gosub", "return", "else_jump"}
+KEYWORDS = {"if", "jf", "jump", "gosub", "return", "else_jump", "int", "float"}
 
 lines = Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
 errors, used = [], set()
