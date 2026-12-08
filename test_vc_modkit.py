@@ -133,13 +133,15 @@ class ScmSizeTests(unittest.TestCase):
         main_size = 32 + 28 + 100
         seg3 = (b"\x02\x00\x01" + struct.pack("<i", 32 + 28) + b"\0"
                 + struct.pack("<iihh", main_size, 300, 2, 0) + struct.pack("<ii", main_size, main_size + 300))
-        data = seg1 + seg2 + seg3 + b"\0" * 100 + b"\0" * 300 + b"\0" * 250
+        data = seg1 + seg2 + seg3 + b"\0" * 100 + b"\0" * 300 + b"\0" * 250 + b"FOOTER" * 20
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "main.scm"
             p.write_bytes(data)
             info = mk.scm_layout(p)
+            # the footer after the last mission makes its size an estimate (at most "largest")
             self.assertEqual((info["main_size"], info["largest"], info["count"], info["sizes"]),
-                             (main_size, 300, 2, [300, 250]))
+                             (main_size, 300, 2, [300, 300]))
+            self.assertTrue(info["last_is_estimate"])
             self.assertEqual(mk.main(["scm-sizes", str(p)]), 0)
 
 if __name__ == "__main__":

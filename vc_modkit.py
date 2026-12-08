@@ -351,7 +351,14 @@ def scm_layout(path):
     count = struct.unpack("<h", b[pos + 16:pos + 18])[0]
     offs = list(struct.unpack(f"<{count}i", b[pos + 20:pos + 20 + 4 * count]))
     sizes = [(offs[i + 1] if i + 1 < count else len(b)) - offs[i] for i in range(count)]
-    return {"main_size": main_size, "largest": largest, "count": count, "sizes": sizes}
+    capped = bool(sizes) and sizes[-1] > largest
+    if capped:
+        # Sanny Builder adds extra info after the last mission, so the end of the
+        # file isn't the end of the mission. The header's "largest mission" is
+        # what the compiler measured, so the last one is at most that.
+        sizes[-1] = largest
+    return {"main_size": main_size, "largest": largest, "count": count, "sizes": sizes,
+            "last_is_estimate": capped}
 
 
 def cmd_scm_sizes(a):
@@ -363,8 +370,10 @@ def cmd_scm_sizes(a):
         print("  [FAIL] MAIN is too big: the game would cut off its end and crash.")
         ok = False
     if info["count"]:
+        last = info["sizes"][-1]
         print(f"Missions: {info['count']}, largest {info['largest']:,} bytes of {MISSION_LIMIT:,}; "
-              f"last mission (VCPD shift once installed): {info['sizes'][-1]:,} bytes")
+              f"last mission (VCPD shift once installed): "
+              f"{'at most ' if info['last_is_estimate'] else ''}{last:,} bytes")
         if info["largest"] > MISSION_LIMIT or max(info["sizes"]) > MISSION_LIMIT:
             print("  [FAIL] a mission is bigger than the game's mission space.")
             ok = False
