@@ -45,7 +45,7 @@ jobs:
     runs-on: windows-latest
     needs: checks
     timeout-minutes: 10
-    continue-on-error: true   # experimental: Sanny Builder may want a screen on GitHub's runners
+    # a compile error must turn the whole run red (it used to be allowed to fail)
     steps:
       - uses: actions/checkout@v4
 
