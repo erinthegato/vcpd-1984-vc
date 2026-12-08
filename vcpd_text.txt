@@ -1,0 +1,121 @@
+# VCPD 1984 text for GTA Vice City (text/american.gxt)
+# Add with:  python vc_modkit.py gxt-add <gtavc folder> vcpd_text.txt
+# Format:    KEY = text   (KEY up to 7 characters)
+# ~n~ new line   ~1~ number   ~y~ yellow  ~r~ red  ~g~ green  ~w~ white
+
+# --- shift ---
+VP_ON   = ~b~VCPD 1984~w~ - on duty. Cruiser and partner are here.~n~L + Up in the car: MDT. L + Down: radio.
+VP_REP  = ~b~Shift report~w~~n~Arrests ~1~  Tickets ~2~  Booked ~3~~n~Felony stops ~4~  Pay $~5~~n~Career arrests ~6~
+VP_CWR  = Your cruiser is wrecked. Radio (L + Down) for a new one.
+VP_PDN  = ~r~Officer down!~w~ Your partner is gone for this shift.
+
+# --- dispatch calls ---
+VP_C1   = ~y~Dispatch:~w~ Stolen vehicle spotted nearby. Code 3. Check the radar.
+VP_C2   = ~y~Dispatch:~w~ Reckless driver reported. Code 2. Pull the car over.
+VP_C3   = ~y~Dispatch:~w~ Robbery suspect on foot in the area. Code 3.
+VP_C4   = ~y~Dispatch:~w~ ~r~Shots fired.~w~ Armed suspect. Backup advised.
+VP_LOST = ~y~Dispatch:~w~ We lost the suspect. Call closed.
+VP_TOUT = ~y~Dispatch:~w~ No unit responded. Call closed.
+VP_C5   = ~y~Dispatch:~w~ Possible drunk driver, swerving across lanes. Code 2.
+VP_C6   = ~y~Dispatch:~w~ Domestic disturbance, a fight in progress. Code 3.
+VP_C8   = ~y~Dispatch:~w~ Copy your stop on the car ahead. Stay behind it with lights on.
+VP_C9   = You stop someone on the sidewalk. Walk up and press ~y~Cross~w~ to talk.
+VP_NOCR = No car right in front of you to stop.
+VP_NODR = That car has nobody driving it.
+VP_BSYC = Finish your current call (or book your prisoner) first.
+VP_C7   = ~y~Dispatch:~w~ ~r~Armed robbery crew, three suspects.~w~ SWAT and air unit rolling.
+
+# --- on scene ---
+VP_PULL = The driver is pulling over. Get out and walk to the window.
+VP_LITE = Lights and siren on (~y~L + Square~w~) to pull them over.
+VP_SPK  = ~r~You lit them up too early - the driver is running!~w~
+VP_STOP = ~b~Stop~w~~n~Press ~y~Cross~w~ to talk to them.~n~Walk away to cancel.
+VP_SU0  = ~b~Stop~w~~n~~y~> Check ID and plate~w~~n~  Breath test~n~  Ask questions~n~  Search~n~  Write a ticket~n~  Arrest~n~  Let go with a warning
+VP_SU1  = ~b~Stop~w~~n~  Check ID and plate~n~~y~> Breath test~w~~n~  Ask questions~n~  Search~n~  Write a ticket~n~  Arrest~n~  Let go with a warning
+VP_SU2  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~~y~> Ask questions~w~~n~  Search~n~  Write a ticket~n~  Arrest~n~  Let go with a warning
+VP_SU3  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~  Ask questions~n~~y~> Search~w~~n~  Write a ticket~n~  Arrest~n~  Let go with a warning
+VP_SU4  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~  Ask questions~n~  Search~n~~y~> Write a ticket~w~~n~  Arrest~n~  Let go with a warning
+VP_SU5  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~  Ask questions~n~  Search~n~  Write a ticket~n~~y~> Arrest~w~~n~  Let go with a warning
+VP_SU6  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~  Ask questions~n~  Search~n~  Write a ticket~n~  Arrest~n~~y~> Let go with a warning~w~
+VP_Q1   = They answer calmly. Nothing seems off.
+VP_Q2   = ~y~They're nervous and the story doesn't add up.~w~~n~That's probable cause to search.
+VP_S0   = Search done. Nothing illegal found.
+VP_S1   = ~r~Search: drugs found.~w~ You can arrest.
+VP_S2   = ~r~Search: illegal weapon found.~w~ You can arrest.
+VP_SREF = They refuse the search. You need probable cause.
+VP_WARN = Let go with a warning.
+VP_TIX  = Ticket issued. +$50. Driver released.
+VP_NOPC = No reason to arrest yet. Check ID, test, or search first.
+VP_PUR  = ~r~Pursuit!~w~ Felony stop: ~y~L + Right~w~ within 25 m. Or ram, box in or shoot out the tyres.
+VP_FEL  = Felony stop: the suspect is out with hands up. Move in and arrest (Triangle).
+VP_FOOT = The suspect bailed out and is running!
+VP_DIS  = ~g~Car disabled!~w~ The driver is giving up. Move in and arrest (Triangle). +$50
+VP_TYR  = Tyre burst - the suspect car is slowing down.
+VP_SPKR = ~y~Dispatch:~w~ Spike strip going down ahead of the suspect. Keep them on this road.
+VP_SPKH = ~g~The suspect hit the spike strip!~w~
+VP_SPKU = ~y~Dispatch:~w~ The spike strip for this call has already been used.
+VP_NOPU = ~y~Dispatch:~w~ Spike strips are for vehicle pursuits only.
+VP_RUN  = The suspect is running! Catch up and press Triangle.
+VP_SHOT = ~r~The suspect is shooting!~w~ Take cover. Radio for backup.
+VP_DOWN = Suspect down. Call closed.
+VP_DCMP = The suspect stops fighting and puts their hands up. Arrest them (Triangle).
+VP_SEC  = ~g~Scene secure.~w~ All suspects down. +$300
+
+# --- prisoner transport and booking ---
+VP_STM  = ~g~Station marked.~w~ Book prisoners by parking in the marker here.
+VP_BOOK = ~g~Suspect in custody.~w~ +$100~n~They're getting in your cruiser. Drive to the station (yellow blip).
+VP_TRN  = ~g~Suspect in custody.~w~ +$100~n~Transport unit took them. Tip: L + Left at your station door marks it for booking.
+VP_TRN2 = The prisoner was handed to a transport unit.
+VP_BKD  = ~g~Prisoner booked.~w~ +$150
+VP_PDD  = ~r~Your prisoner is dead.~w~ Internal affairs will want a word.
+
+# --- ranks ---
+VP_RK1  = ~g~Promoted:~w~ Senior Officer (5 career arrests)
+VP_RK2  = ~g~Promoted:~w~ Sergeant (15 career arrests)
+VP_RK3  = ~g~Promoted:~w~ Lieutenant (30 career arrests)
+VP_RK4  = ~g~Promoted:~w~ Captain (50 career arrests)
+
+# --- MDT pages (Left/Right to change page, Circle to close) ---
+VP_M0   = ~b~MDT 1/3 - Call~w~~n~No active call.~n~Waiting for dispatch.
+VP_M1   = ~b~MDT 1/3 - Call~w~~n~Stolen vehicle~n~Code 3~n~Suspect will run. Felony stop.
+VP_M2   = ~b~MDT 1/3 - Call~w~~n~Reckless driver~n~Code 2~n~Follow 3 s within 14 m.
+VP_M3   = ~b~MDT 1/3 - Call~w~~n~Robbery, suspect on foot~n~Code 3~n~Catch and arrest.
+VP_M4   = ~b~MDT 1/3 - Call~w~~n~Shots fired~n~Code 3~n~Armed. Request backup.
+VP_M5   = ~b~MDT 1/3 - Call~w~~n~Possible DUI~n~Code 2~n~Stop the car, breath test (Square).
+VP_M6   = ~b~MDT 1/3 - Call~w~~n~Domestic disturbance~n~Code 3~n~Separate them, arrest the attacker.
+VP_M8   = ~b~MDT 1/3 - Call~w~~n~Traffic stop (your own)~n~Lights on, stay behind it.
+VP_M9   = ~b~MDT 1/3 - Call~w~~n~Field contact~n~Talk to them (Cross).
+VP_M7   = ~b~MDT 1/3 - Call~w~~n~Armed robbery crew (3)~n~Code 3~n~SWAT and air unit assigned.
+VP_P0   = ~b~MDT 2/3 - Check~w~~n~No checks run yet.
+VP_P1   = ~b~MDT 2/3 - Check~w~~n~ID valid~n~Plate: clear~n~~g~No warrants~w~
+VP_P2   = ~b~MDT 2/3 - Check~w~~n~Plate: ~r~reported stolen~w~~n~Arrest allowed.
+VP_P3   = ~b~MDT 2/3 - Check~w~~n~~r~Active warrant~w~~n~Arrest allowed.
+VP_P5   = ~b~MDT 2/3 - Check~w~~n~Breath test: ~g~under the limit~w~
+VP_P4   = ~b~MDT 2/3 - Check~w~~n~Breath test: ~r~over the limit~w~~n~Arrest allowed (DUI).
+VP_R0   = ~b~MDT 3/3 - Career~w~~n~Rank: Officer~n~Next rank at 5 arrests.
+VP_R1   = ~b~MDT 3/3 - Career~w~~n~Rank: Senior Officer~n~Next rank at 15 arrests.
+VP_R2   = ~b~MDT 3/3 - Career~w~~n~Rank: Sergeant~n~Next rank at 30 arrests.
+VP_R3   = ~b~MDT 3/3 - Career~w~~n~Rank: Lieutenant~n~Next rank at 50 arrests.
+VP_R4   = ~b~MDT 3/3 - Career~w~~n~Rank: Captain
+VP_MSA  = Career arrests: ~1~
+
+# --- radio (Up/Down to pick, Cross to send, Circle to close) ---
+VP_RD0  = ~b~Radio~w~~n~~y~> 10-8 In service~w~~n~  Backup~n~  EMS~n~  Clear call~n~  New cruiser~n~  Spike strip~n~  10-42 End shift
+VP_RD1  = ~b~Radio~w~~n~  10-8 In service~n~~y~> Backup~w~~n~  EMS~n~  Clear call~n~  New cruiser~n~  Spike strip~n~  10-42 End shift
+VP_RD2  = ~b~Radio~w~~n~  10-8 In service~n~  Backup~n~~y~> EMS~w~~n~  Clear call~n~  New cruiser~n~  Spike strip~n~  10-42 End shift
+VP_RD3  = ~b~Radio~w~~n~  10-8 In service~n~  Backup~n~  EMS~n~~y~> Clear call~w~~n~  New cruiser~n~  Spike strip~n~  10-42 End shift
+VP_RD4  = ~b~Radio~w~~n~  10-8 In service~n~  Backup~n~  EMS~n~  Clear call~n~~y~> New cruiser~w~~n~  Spike strip~n~  10-42 End shift
+VP_RD5  = ~b~Radio~w~~n~  10-8 In service~n~  Backup~n~  EMS~n~  Clear call~n~  New cruiser~n~~y~> Spike strip~w~~n~  10-42 End shift
+VP_RD6  = ~b~Radio~w~~n~  10-8 In service~n~  Backup~n~  EMS~n~  Clear call~n~  New cruiser~n~  Spike strip~n~~y~> 10-42 End shift~w~
+VP_108  = ~y~Dispatch:~w~ 10-4, you're in service.
+VP_BKO  = ~y~Dispatch:~w~ Backup unit en route to you.
+VP_EMS  = ~y~Dispatch:~w~ Ambulance en route.
+VP_CLR  = ~y~Dispatch:~w~ Call cleared, code 4.
+VP_BUSY = ~y~Dispatch:~w~ Your last unit is still assigned.
+VP_PUJ  = ~y~Dispatch:~w~ Another unit is joining your pursuit.
+VP_UOS  = Unit on scene.
+VP_NCAR = ~y~Dispatch:~w~ A new cruiser is on the road behind you (blue blip).
+VP_HAVE = ~y~Dispatch:~w~ You still have a working cruiser.
+VP_SON  = Lights and siren ~r~ON~w~
+VP_SOFF = Lights and siren off
+VP_DBG  = ~y~VCPD debug: step ~1~~w~

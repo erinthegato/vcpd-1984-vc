@@ -1,0 +1,126 @@
+name: Build VCPD 1984
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    name: Checks and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Get Sanny Builder's command library
+        run: git clone --depth 1 https://github.com/sannybuilder/library.git sanny-library
+
+      - name: Full script (mod + a sample voice section)
+        env:
+          VCPD_NO_PAUSE: "1"
+        run: |
+          python - <<'EOF'
+          import install
+          names = [f"vp{i:02d}" for i in range(1, 16)]
+          full = open("vcpd1984_vc.txt", encoding="utf-8").read() + install.voice_script(names)
+          open("full_script.txt", "w", encoding="utf-8").write(full)
+          EOF
+
+      - name: Labels and text keys
+        run: python script_lint.py full_script.txt vcpd_text.txt
+
+      - name: Every command against Sanny's VC library
+        run: python tools/check_library.py full_script.txt sanny-library/vc/vc.json
+
+      - name: Unit tests (installer with a fake Sanny, modkit)
+        run: python -m unittest test_install test_vc_modkit -v
+
+  compile:
+    name: Compile with Sanny Builder
+    runs-on: windows-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is the Sanny-Build token set?
+        id: sanny
+        shell: pwsh
+        env:
+          SANNY_REPO_TOKEN: ${{ secrets.SANNY_REPO_TOKEN }}
+        run: |
+          if (-not $env:SANNY_REPO_TOKEN) {
+            Write-Host "::notice::SANNY_REPO_TOKEN isn't set (Settings > Secrets and variables > Actions). Skipping the compile check."
+            "skip=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "skip=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Get Sanny Builder from erinthegato/Sanny-Build
+        if: steps.sanny.outputs.skip == 'false'
+        uses: actions/checkout@v4
+        with:
+          repository: erinthegato/Sanny-Build
+          token: ${{ secrets.SANNY_REPO_TOKEN }}
+          path: sanny-build
+
+      - name: Unzip Sanny Builder
+        id: unzip
+        if: steps.sanny.outputs.skip == 'false'
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem sanny-build -Filter *.zip | Select-Object -First 1
+          if (-not $zip) { throw "No Sanny Builder zip found in erinthegato/Sanny-Build" }
+          Expand-Archive $zip.FullName -DestinationPath sanny
+          $exe = Get-ChildItem sanny -Recurse -Filter sanny.exe | Select-Object -First 1
+          if (-not $exe) { throw "sanny.exe not found in $($zip.Name)" }
+          "exe=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Compile the mod against a stand-in MAIN
+        if: steps.sanny.outputs.skip == 'false'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item ci/stub_main.txt build/main.txt
+          Copy-Item vcpd1984_vc.txt, vcpd_voice.txt build/
+          $p = Start-Process -FilePath "${{ steps.unzip.outputs.exe }}" -Wait -PassThru -WorkingDirectory build `
+               -ArgumentList '--no-splash','--game','vc','-o','ShowReport','0','--compile','main.txt','main.scm'
+          foreach ($log in @("build/compile.log", (Join-Path (Split-Path "${{ steps.unzip.outputs.exe }}") "compile.log"))) {
+            if ((Test-Path $log) -and (Get-Item $log).Length -gt 0) {
+              Get-Content $log
+              throw "Sanny Builder reported errors (above)."
+            }
+          }
+          if (-not (Test-Path build/main.scm)) { throw "No main.scm was produced." }
+          $b = [System.IO.File]::ReadAllBytes("build/main.scm")
+          if ($b[0] -ne 2 -or $b[1] -ne 0) { throw "main.scm doesn't look compiled." }
+          Write-Host "Compiled OK: $($b.Length) bytes"
+
+  package:
+    name: Package the mod
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the zip
+        run: |
+          mkdir -p dist/vcpd_vc
+          cp -r INSTALL.bat UNINSTALL.bat install.py vc_modkit.py vcpd1984_vc.txt vcpd_text.txt \
+                vcpd_voice.txt sfx_mission_names.txt script_lint.py test_install.py test_vc_modkit.py \
+                README.md voice tools dist/vcpd_vc/
+          cd dist && zip -qr "VCPD_1984_VC_${GITHUB_REF_NAME//\//-}.zip" vcpd_vc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VCPD_1984_VC
+          path: dist/*.zip
+
+      - name: Release (when you push a tag like v0.8)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip

@@ -1,0 +1,4 @@
+// Dispatch voice is added by the installer (INSTALL.bat).
+// This stand-in lets the script compile without it: text only.
+:VP_SAY
+return

@@ -1,0 +1,9 @@
+__pycache__/
+build/
+vcpd_originals/
+install_config.txt
+vcpd_new_files.txt
+full_script.txt
+sanny-library/
+dist/
+*.zip

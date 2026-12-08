@@ -1,0 +1,14 @@
+// Stand-in MAIN used only by the GitHub build to check that VCPD 1984
+// compiles in Sanny Builder. It is NOT the game's main.scm and isn't
+// installed anywhere; INSTALL.bat builds the real one on your PC.
+//-------------MAIN---------------
+script_name 'MAIN'
+$PLAYER_CHAR = create_player 0 0.0 0.0 10.0
+$ONMISSION = 0
+start_new_script @VCPD_START
+:STUB_LOOP
+wait 1000
+goto @STUB_LOOP
+
+{$INCLUDE vcpd1984_vc.txt}
+//-------------Mission 0---------------
