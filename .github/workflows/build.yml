@@ -88,8 +88,11 @@ jobs:
           New-Item -ItemType Directory -Force build | Out-Null
           Copy-Item ci/stub_main.txt build/main.txt
           Copy-Item vcpd1984_vc.txt, vcpd_voice.txt build/
+          $src = (Resolve-Path build/main.txt).Path
+          $out = Join-Path (Resolve-Path build).Path "main.scm"
+          Write-Host "Compiling $src -> $out"
           $p = Start-Process -FilePath "${{ steps.unzip.outputs.exe }}" -PassThru -WorkingDirectory build `
-               -ArgumentList '--no-splash','--game','vc','-o','Editor::ShowReport','0','--compile','main.txt','main.scm'
+               -ArgumentList '--no-splash','--game','vc','-o','Editor::ShowReport','0','--compile',"`"$src`"","`"$out`""
           if (-not $p.WaitForExit(45000)) {
             # still running after 45 s: take a picture of the screen to see what it's waiting for
             Add-Type -AssemblyName System.Windows.Forms, System.Drawing
