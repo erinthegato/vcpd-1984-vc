@@ -53,6 +53,7 @@ def lint(script_path, text_path):
             used.add(label)
             jumps.append((n, section, label))
         gxt_used.update(re.findall(r"(?:GXT|text_box|print_\w+|print)\s+'(\w+)'", text))
+        gxt_used.update(re.findall(r"^display_text\w*\s+.*?'(\w+)'", text))
 
     for label in sorted(used - set(defined)):
         problems.append(f"jump to missing label @{label}")

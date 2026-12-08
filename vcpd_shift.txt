@@ -53,7 +53,9 @@ $VP_RWAR = 0
 $VP_RSTO = 0
 $VP_RDUI = 0
 $VP_RCON = 0
-$VP_RLAST = 0
+$VP_RL1 = 0
+$VP_RL2 = 0
+$VP_RL3 = 0
 $VP_CSTRONG = 0
 $VP_CWEAK = 0
 $VP_CONV = 0
@@ -364,41 +366,49 @@ return
 //  4 shots fired 15%
 // ---------------------------------------------------------------------
 :VP_NEWCALL
-// 1 stolen car 14 | 2 traffic 14 | 3 robbery on foot 12 | 4 shots fired 8
-// 5 DUI 13 | 6 domestic 12 | 10 shoplifter 12 | 11 officer needs help 8
-// 7 armed robbery crew 7
+// 1 stolen car 12 | 2 reckless 12 | 3 robbery on foot 10 | 4 shots fired 7
+// 5 DUI 11 | 6 domestic 10 | 10 shoplifter 10 | 11 officer needs help 7
+// 13 burglary 8 | 12 hit-and-run 7 | 7 armed robbery crew 6   (= 100)
 $VP_R = generate_random_int_in_range 0 100
 $VP_CALL = 7
 if
-  $VP_R < 93
+  $VP_R < 94
+jf @VP_NEWCALL_2
+$VP_CALL = 12
+if
+  $VP_R < 87
+jf @VP_NEWCALL_2
+$VP_CALL = 13
+if
+  $VP_R < 79
 jf @VP_NEWCALL_2
 $VP_CALL = 11
 if
-  $VP_R < 85
+  $VP_R < 72
 jf @VP_NEWCALL_2
 $VP_CALL = 10
 if
-  $VP_R < 73
+  $VP_R < 62
 jf @VP_NEWCALL_2
 $VP_CALL = 6
 if
-  $VP_R < 61
+  $VP_R < 52
 jf @VP_NEWCALL_2
 $VP_CALL = 5
 if
-  $VP_R < 48
+  $VP_R < 41
 jf @VP_NEWCALL_2
 $VP_CALL = 4
 if
-  $VP_R < 40
+  $VP_R < 34
 jf @VP_NEWCALL_2
 $VP_CALL = 3
 if
-  $VP_R < 28
+  $VP_R < 24
 jf @VP_NEWCALL_2
 $VP_CALL = 2
 if
-  $VP_R < 14
+  $VP_R < 12
 jf @VP_NEWCALL_2
 $VP_CALL = 1
 
@@ -406,10 +416,22 @@ $VP_CALL = 1
 gosub @VP_CALLINIT
 if
   $VP_CALL == 10
-jf @VP_NEWCALL_4
+jf @VP_NEWCALL_3
 // shoplifter: matches the description (probable cause), has the goods on them
 $VP_CONTRA = 3
 $VP_PC = 1
+:VP_NEWCALL_3
+if
+  $VP_CALL == 13
+jf @VP_NEWCALL_4
+// burglar: matches the description, has the stolen goods; 15% are armed
+$VP_CONTRA = 4
+$VP_PC = 1
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < 15
+jf @VP_NEWCALL_4
+$VP_ARMED = 1
 
 :VP_NEWCALL_4
 gosub @VP_PICKSPOT
@@ -429,11 +451,12 @@ if or
   $VP_CALL == 1
   $VP_CALL == 2
   $VP_CALL == 5
+  $VP_CALL == 12
 jf @VP_NEWCALL_FOOT
 jump @VP_NEWCALL_CAR
 
 :VP_NEWCALL_FOOT
-// calls 3, 4, 6, 7, 10, 11: suspect on foot
+// calls 3, 4, 6, 7, 10, 11, 13: suspect on foot
 $VP_SUS = create_char 4 #HMYST $VP_X $VP_Y $VP_Z
 $VP_SUSOK = 1
 $VP_BLIP = add_blip_for_char $VP_SUS
@@ -445,6 +468,11 @@ if or
 jf @VP_NF_2
 give_weapon_to_char $VP_SUS 17 90
 :VP_NF_2
+if
+  $VP_ARMED == 1
+jf @VP_NF_2A
+give_weapon_to_char $VP_SUS 17 60
+:VP_NF_2A
 if
   $VP_CALL == 11
 jf @VP_NF_2B
@@ -469,7 +497,7 @@ gosub @VP_CREWSPAWN
 jump @VP_NEWCALL_5
 
 :VP_NEWCALL_CAR
-// calls 1 and 2: suspect driving
+// calls 1, 2, 5, 12: suspect driving
 $VP_SCAR = create_car #STALLION $VP_X $VP_Y $VP_Z
 $VP_SCAROK = 1
 $VP_SUS = create_char_inside_car $VP_SCAR 4 #HMYST
@@ -481,10 +509,23 @@ $VP_BLIP = add_blip_for_car $VP_SCAR
 $VP_BLIPOK = 1
 if
   $VP_CALL == 5
-jf @VP_NEWCALL_5
+jf @VP_NC_HR
 // DUI: drives too fast and pushes through traffic
 set_car_driving_style $VP_SCAR 3
 set_car_cruise_speed $VP_SCAR 20.0
+:VP_NC_HR
+if
+  $VP_CALL == 12
+jf @VP_NEWCALL_5
+// hit-and-run: the car is damaged and leaving fast; the victim is down
+// a few metres from where it was
+set_car_health $VP_SCAR 550
+set_car_cruise_speed $VP_SCAR 22.0
+$VP_X2 = $VP_X
+$VP_X2 += 3.0
+$VP_VIC = create_char 4 #HMYST $VP_X2 $VP_Y $VP_Z
+$VP_VICOK = 1
+set_char_health $VP_VIC 0
 
 :VP_NEWCALL_5
 mark_model_as_no_longer_needed #HMYST
@@ -548,10 +589,23 @@ return
 :VP_NEWCALL_12
 if
   $VP_CALL == 11
-jf @VP_NEWCALL_13
+jf @VP_NEWCALL_12B
 print_now 'VP_C11' 6000 1
 $VP_VOICE = 17
 gosub @VP_SAY
+return
+:VP_NEWCALL_12B
+// hit-and-run and burglary: text only (no voice line yet)
+if
+  $VP_CALL == 12
+jf @VP_NEWCALL_12C
+print_now 'VP_C12' 6000 1
+return
+:VP_NEWCALL_12C
+if
+  $VP_CALL == 13
+jf @VP_NEWCALL_13
+print_now 'VP_C13' 6000 1
 return
 :VP_NEWCALL_13
 print_now 'VP_C7' 6000 1
@@ -643,6 +697,7 @@ $VP_TYRES = 0
 $VP_SPIKE = 0
 $VP_STUCKOK = 0
 $VP_SEARCHED = 0
+$VP_ARMED = 0
 $VP_CHKD = 0
 $VP_BRTD = 0
 $VP_PC = 0
@@ -799,8 +854,9 @@ return
 
 // ---------------------------------------------------------------------
 //  ACTIVE CALL: runs every frame while a call is open
-//  Stages: 0 en route, 1 pulled over, 2 complying, 3 vehicle pursuit,
-//          4 foot pursuit, 5 armed and shooting
+//  Stages: 0 en route, 1 pulled over / stopped, 2 detained (hands up),
+//          3 vehicle pursuit, 4 foot pursuit, 5 armed and shooting,
+//          6 burglar hiding
 // ---------------------------------------------------------------------
 :VP_CALLTICK
 if
@@ -853,7 +909,7 @@ return
 if
   $VP_STAGE == 2
 jf @VP_TICK_6
-gosub @VP_TRYARREST
+gosub @VP_STAGE2
 return
 :VP_TICK_6
 if
@@ -864,8 +920,22 @@ return
 :VP_TICK_7
 if
   $VP_STAGE == 1
-jf @VP_TICK_8
+jf @VP_TICK_7B
 gosub @VP_STOPMENU
+return
+:VP_TICK_7B
+if
+  $VP_STAGE == 6
+jf @VP_TICK_8
+// burglar hiding: walk right up to them (4 m) to find them
+if
+  $VP_DIST < 4.0
+jf @VP_RET
+set_char_obj_wait_on_foot $VP_SUS
+$VP_BLIP = add_blip_for_char $VP_SUS
+$VP_BLIPOK = 1
+print_now 'VP_FND' 5000 1
+$VP_STAGE = 1
 return
 
 :VP_TICK_8
@@ -885,6 +955,7 @@ if or
   $VP_CALL == 2
   $VP_CALL == 5
   $VP_CALL == 8
+  $VP_CALL == 12
 jf @VP_TICK_10
 gosub @VP_TRAFFICSTOP
 return
@@ -932,6 +1003,38 @@ return
 
 :VP_TICK_11A
 if
+  $VP_CALL == 13
+jf @VP_TICK_11AA
+// burglary: at 30 m an armed burglar opens fire; otherwise they run (40%)
+// or hide nearby (the blip goes away - search the area)
+if
+  $VP_STAGE == 5
+jf @VP_BUR_1
+return                    // already shooting
+:VP_BUR_1
+if
+  $VP_DIST < 30.0
+jf @VP_RET
+if
+  $VP_ARMED == 1
+jf @VP_BUR_2
+jump @VP_TICK_12
+:VP_BUR_2
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < 40
+jf @VP_BUR_HIDE
+jump @VP_ROB_RUN
+:VP_BUR_HIDE
+set_char_obj_wait_on_foot $VP_SUS
+remove_blip $VP_BLIP
+$VP_BLIPOK = 0
+print_now 'VP_HIDE' 5000 1
+$VP_STAGE = 6
+return
+
+:VP_TICK_11AA
+if
   $VP_CALL == 6
 jf @VP_TICK_11B
 // domestic: within 20 m the suspect gives up (50%) or runs
@@ -975,12 +1078,13 @@ $VP_VICOK = 0
 // shots fired: suspect opens fire at 45 m
 if
   $VP_STAGE == 5
-jf @VP_TICK_12
+jf @VP_TICK_11D
 return
-:VP_TICK_12
+:VP_TICK_11D
 if
   $VP_DIST < 45.0
 jf @VP_RET
+:VP_TICK_12
 set_char_obj_kill_player_on_foot $VP_SUS $PLAYER_CHAR
 print_now 'VP_SHOT' 5000 1
 $VP_STAGE = 5
@@ -1238,35 +1342,7 @@ if
   $VP_R < $VP_CONSENTP
 jf @VP_SU_REFUSE
 :VP_SU_SEARCH
-if and
-  $VP_SEARCHED == 0
-  $VP_CONTRA > 0
-jf @VP_SU_S_SHOW
-// first search this stop found something: goes on the records
-$VP_RCON += 1
-$VP_RCODE = 6
-gosub @VP_RECPUSH
-:VP_SU_S_SHOW
-$VP_SEARCHED = 1
-if
-  $VP_CONTRA == 1
-jf @VP_SU_S2
-print_help 'VP_S1'
-jump @VP_SU_RESULT
-:VP_SU_S2
-if
-  $VP_CONTRA == 2
-jf @VP_SU_S3
-print_help 'VP_S2'
-jump @VP_SU_RESULT
-:VP_SU_S3
-if
-  $VP_CONTRA == 3
-jf @VP_SU_S0
-print_help 'VP_S3'
-jump @VP_SU_RESULT
-:VP_SU_S0
-print_help 'VP_S0'
+gosub @VP_DOSEARCH
 jump @VP_SU_RESULT
 :VP_SU_REFUSE
 print_help 'VP_SREF'
@@ -1290,7 +1366,8 @@ $VP_PAY += $VP_R
 print_with_2_numbers_now 'VP_TIX' $VP_FINE $VP_R 5000 1
 jump @VP_SU_LETGO
 :VP_SU_A5
-// 5: arrest - needs a warrant, stolen car, DUI or found contraband
+// 5: arrest - needs a warrant, stolen car, DUI, found contraband or a
+//    plate check that matched the hit-and-run
 if
   $VP_SEL == 5
 jf @VP_SU_A6
@@ -1301,6 +1378,11 @@ if or
 jf @VP_SU_A5B
 jump @VP_SU_ARREST
 :VP_SU_A5B
+if
+  $VP_PLATE == 7
+jf @VP_SU_A5D
+jump @VP_SU_ARREST
+:VP_SU_A5D
 if and
   $VP_SEARCHED == 1
   $VP_CONTRA > 0
@@ -1331,6 +1413,46 @@ set_car_cruise_speed $VP_SCAR 14.0
 gosub @VP_ENDCALL
 return
 
+// Search (shared by the stop menu and the detained-suspect menu):
+// the first search that finds something goes on the records
+:VP_DOSEARCH
+if and
+  $VP_SEARCHED == 0
+  $VP_CONTRA > 0
+jf @VP_DS_SHOW
+$VP_RCON += 1
+$VP_RCODE = 6
+gosub @VP_RECPUSH
+:VP_DS_SHOW
+$VP_SEARCHED = 1
+clear_help
+if
+  $VP_CONTRA == 1
+jf @VP_DS_2
+print_help 'VP_S1'
+return
+:VP_DS_2
+if
+  $VP_CONTRA == 2
+jf @VP_DS_3
+print_help 'VP_S2'
+return
+:VP_DS_3
+if
+  $VP_CONTRA == 3
+jf @VP_DS_4
+print_help 'VP_S3'
+return
+:VP_DS_4
+if
+  $VP_CONTRA == 4
+jf @VP_DS_0
+print_help 'VP_S4'
+return
+:VP_DS_0
+print_help 'VP_S0'
+return
+
 // Show a result box until Cross or Circle, then back to the menu
 :VP_SU_RESULT
 wait 0
@@ -1355,6 +1477,11 @@ if
 jf @VP_RC_3
 $VP_PLATE = 3
 :VP_RC_3
+if
+  $VP_CALL == 12
+jf @VP_RC_3A
+$VP_PLATE = 7             // the car matches the hit-and-run
+:VP_RC_3A
 if
   $VP_CHKD == 0
 jf @VP_RC_SHOW
@@ -1385,20 +1512,22 @@ jf @VP_RC_5
 print_help 'VP_P2'
 return
 :VP_RC_5
+if
+  $VP_PLATE == 7
+jf @VP_RC_6
+print_help 'VP_P7'
+return
+:VP_RC_6
 print_help 'VP_P3'
 return
 
-// Records: add result code $VP_RCODE to the last-3 list $VP_RLAST.
-// It's one number read left to right, oldest to newest: 135 = Clear,
-// then Warrant, then Sober. Codes: 1 Clear  2 Stolen  3 Warrant
-// 4 Over the limit (DUI)  5 Sober  6 Contraband found
+// Records: add result code $VP_RCODE to the last-3 list (MDT page 4).
+// $VP_RL1 = newest. Codes: 1 Clear  2 Stolen  3 Warrant  4 DUI  5 Sober
+// 6 Contraband  7 Hit-and-run match
 :VP_RECPUSH
-$VP_R2 = $VP_RLAST
-$VP_R2 /= 100
-$VP_R2 *= 100
-$VP_RLAST -= $VP_R2       // keep the newest 2 digits
-$VP_RLAST *= 10
-$VP_RLAST += $VP_RCODE
+$VP_RL3 = $VP_RL2
+$VP_RL2 = $VP_RL1
+$VP_RL1 = $VP_RCODE
 return
 
 // Ticket: pick the offence. Drivers: speeding, reckless driving, red
@@ -1778,6 +1907,108 @@ jf @VP_RET
 set_car_mission $VP_P2CAR 11
 return
 
+// Detained suspect (stage 2: felony stop, disabled car, roadblock,
+// domestic): Cross within 3 m on foot opens a short menu (check, search,
+// arrest). Triangle still arrests straight away.
+:VP_STAGE2
+if and
+  $VP_DIST < 3.0
+  is_button_pressed 0 16
+jf @VP_S2_TRI
+if
+  not is_char_in_any_car $VP_ME
+jf @VP_RET
+gosub @VP_WAITRELEASE
+jump @VP_DETMENU          // its return goes straight back to VP_CALLTICK
+:VP_S2_TRI
+jump @VP_TRYARREST
+
+:VP_DETMENU
+$VP_SEL = 0
+:VP_DM_DRAW
+clear_help
+if
+  $VP_SEL == 0
+jf @VP_DM_D1
+print_help 'VP_DM0'
+jump @VP_DM_KEYS
+:VP_DM_D1
+if
+  $VP_SEL == 1
+jf @VP_DM_D2
+print_help 'VP_DM1'
+jump @VP_DM_KEYS
+:VP_DM_D2
+print_help 'VP_DM2'
+:VP_DM_KEYS
+wait 0
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_DM_CLOSE
+if
+  is_char_dead $VP_SUS
+jf @VP_DM_K1
+jump @VP_DM_CLOSE
+:VP_DM_K1
+if
+  is_button_pressed 0 9
+jf @VP_DM_K2
+gosub @VP_WAITRELEASE
+$VP_SEL += 1
+if
+  $VP_SEL > 2
+jf @VP_DM_DRAW
+$VP_SEL = 0
+jump @VP_DM_DRAW
+:VP_DM_K2
+if
+  is_button_pressed 0 8
+jf @VP_DM_K3
+gosub @VP_WAITRELEASE
+$VP_SEL -= 1
+if
+  $VP_SEL < 0
+jf @VP_DM_DRAW
+$VP_SEL = 2
+jump @VP_DM_DRAW
+:VP_DM_K3
+if
+  is_button_pressed 0 17
+jf @VP_DM_K4
+:VP_DM_CLOSE
+clear_help
+gosub @VP_WAITRELEASE
+return
+:VP_DM_K4
+if
+  is_button_pressed 0 16
+jf @VP_DM_KEYS
+clear_help
+gosub @VP_WAITRELEASE
+if
+  $VP_SEL == 0
+jf @VP_DM_A1
+gosub @VP_RUNCHECK
+jump @VP_DM_RESULT
+:VP_DM_A1
+if
+  $VP_SEL == 1
+jf @VP_DM_A2
+// they ran or are detained after a crime: no consent needed
+gosub @VP_DOSEARCH
+jump @VP_DM_RESULT
+:VP_DM_A2
+gosub @VP_ARREST
+return
+:VP_DM_RESULT
+wait 0
+if or
+  is_button_pressed 0 16
+  is_button_pressed 0 17
+jf @VP_DM_RESULT
+gosub @VP_WAITRELEASE
+jump @VP_DM_DRAW
+
 // Arrest: on foot, within 3 m, press Triangle
 :VP_TRYARREST
 if
@@ -1795,8 +2026,9 @@ return
 
 :VP_ARREST
 // Court case: strong if the reason is on record - a check that found a
-// warrant or stolen plate, a failed breath test, or a search that found
-// something. Otherwise it's weak (decided at the end of the shift).
+// warrant, stolen plate or the hit-and-run car, a failed breath test, or a
+// search that found something. Otherwise it's weak (decided at the end of
+// the shift). Skipping the rights at booking makes it weak again.
 $VP_STRONG = 0
 if and
   $VP_CHKD == 1
@@ -1819,6 +2051,11 @@ $VP_STRONG = 1
 if and
   $VP_SEARCHED == 1
   $VP_CONTRA > 0
+jf @VP_AR_C4B
+$VP_STRONG = 1
+:VP_AR_C4B
+if
+  $VP_PLATE == 7
 jf @VP_AR_C5
 $VP_STRONG = 1
 :VP_AR_C5
@@ -1841,6 +2078,7 @@ jf @VP_AR_TRANSPORT
 // the prisoner walks to your cruiser; book them at your station
 $VP_PRIS = $VP_SUS
 $VP_PRISOK = 1
+$VP_PRISSTR = $VP_STRONG
 $VP_SUSOK = 0
 set_char_obj_enter_car_as_passenger $VP_PRIS $VP_CAR
 $VP_SBLIP = add_blip_for_coord $VP_STX $VP_STY $VP_STZ
@@ -1905,6 +2143,36 @@ jf @VP_PT_WAIT
 if
   locate_char_in_car_2d $VP_ME $VP_STX $VP_STY 6.0 6.0 1
 jf @VP_RET
+// Booking: read them their rights first (Cross), or skip it (Circle) -
+// then the court case is weak
+print_help_forever 'VP_MIR'
+:VP_PT_MIR
+wait 0
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_PT_MIRX
+if
+  is_button_pressed 0 16
+jf @VP_PT_MIR2
+clear_help
+print_now 'VP_MIRY' 4000 1
+jump @VP_PT_MIRD
+:VP_PT_MIR2
+if
+  is_button_pressed 0 17
+jf @VP_PT_MIR
+clear_help
+print_now 'VP_MIRN' 5000 1
+if
+  $VP_PRISSTR == 1
+jf @VP_PT_MIRD
+$VP_PRISSTR = 0
+$VP_CSTRONG -= 1
+$VP_CWEAK += 1
+:VP_PT_MIRD
+gosub @VP_WAITRELEASE
+:VP_PT_MIRX
+clear_help
 delete_char $VP_PRIS
 add_score $PLAYER_CHAR $VP_PAYBOOK
 $VP_PAY += $VP_PAYBOOK
@@ -2205,6 +2473,7 @@ gosub @VP_WAITRELEASE
 $VP_PAGE = 0
 :VP_MDT_DRAW
 clear_help
+use_text_commands 0       // clears the Records text (only page 4 draws it)
 if
   $VP_PAGE == 0
 jf @VP_MDT_P2
@@ -2227,6 +2496,11 @@ gosub @VP_MDT_RECPAGE
 
 :VP_MDT_KEYS
 wait 0
+if
+  $VP_PAGE == 3
+jf @VP_MDT_K0
+gosub @VP_MDT_RECTEXT     // on-screen text has to be drawn every frame
+:VP_MDT_K0
 if
   is_player_playing $PLAYER_CHAR
 jf @VP_MDT_CLOSE
@@ -2260,6 +2534,7 @@ if
 jf @VP_MDT_KEYS
 :VP_MDT_CLOSE
 clear_help
+use_text_commands 0
 gosub @VP_WAITRELEASE
 return
 
@@ -2330,7 +2605,19 @@ jf @VP_MC_11
 print_help 'VP_M10'
 return
 :VP_MC_11
+if
+  $VP_CALL == 11
+jf @VP_MC_12
 print_help 'VP_M11'
+return
+:VP_MC_12
+if
+  $VP_CALL == 12
+jf @VP_MC_13
+print_help 'VP_M12'
+return
+:VP_MC_13
+print_help 'VP_M13'
 return
 
 :VP_MDT_CHECKPAGE
@@ -2364,7 +2651,13 @@ jf @VP_MK_5
 print_help 'VP_P4'
 return
 :VP_MK_5
+if
+  $VP_PLATE == 5
+jf @VP_MK_6
 print_help 'VP_P5'
+return
+:VP_MK_6
+print_help 'VP_P7'
 return
 
 :VP_MDT_SHIFTPAGE
@@ -2398,11 +2691,103 @@ print_help 'VP_R4'
 print_with_number_now 'VP_MSA' $VP_CAREER 4000 1
 return
 
-// Records: the box explains the codes, the line below has the numbers
+// Records: the box has the title; the counters and the last 3 results
+// are drawn as text on the screen every frame (VP_MDT_RECTEXT)
 :VP_MDT_RECPAGE
 print_help 'VP_RECH'
-clear_prints
-print_with_6_numbers 'VP_REC' $VP_RCHK $VP_RWAR $VP_RSTO $VP_RDUI $VP_RCON $VP_RLAST 4000 1
+use_text_commands 1
+return
+
+:VP_MDT_RECTEXT
+$VP_TY = 150.0
+gosub @VP_TXTSTYLE
+display_text_with_number 40.0 $VP_TY 'VP_RCK' $VP_RCHK
+$VP_TY += 22.0
+gosub @VP_TXTSTYLE
+display_text_with_number 40.0 $VP_TY 'VP_RWR' $VP_RWAR
+$VP_TY += 22.0
+gosub @VP_TXTSTYLE
+display_text_with_number 40.0 $VP_TY 'VP_RST' $VP_RSTO
+$VP_TY += 22.0
+gosub @VP_TXTSTYLE
+display_text_with_number 40.0 $VP_TY 'VP_RDU' $VP_RDUI
+$VP_TY += 22.0
+gosub @VP_TXTSTYLE
+display_text_with_number 40.0 $VP_TY 'VP_RCN' $VP_RCON
+$VP_TY += 30.0
+gosub @VP_TXTSTYLE
+display_text 40.0 $VP_TY 'VP_RLS'
+$VP_TY += 22.0
+// oldest to newest, left to right
+$VP_TX = 40.0
+$VP_RCODE = $VP_RL3
+gosub @VP_RECWORD
+$VP_TX = 150.0
+$VP_RCODE = $VP_RL2
+gosub @VP_RECWORD
+$VP_TX = 260.0
+$VP_RCODE = $VP_RL1
+gosub @VP_RECWORD
+return
+
+// One result word at $VP_TX, $VP_TY (nothing if the slot is empty)
+:VP_RECWORD
+if
+  $VP_RCODE == 0
+jf @VP_RW_1
+return
+:VP_RW_1
+gosub @VP_TXTSTYLE
+if
+  $VP_RCODE == 1
+jf @VP_RW_2
+display_text $VP_TX $VP_TY 'VP_W1'
+return
+:VP_RW_2
+if
+  $VP_RCODE == 2
+jf @VP_RW_3
+display_text $VP_TX $VP_TY 'VP_W2'
+return
+:VP_RW_3
+if
+  $VP_RCODE == 3
+jf @VP_RW_4
+display_text $VP_TX $VP_TY 'VP_W3'
+return
+:VP_RW_4
+if
+  $VP_RCODE == 4
+jf @VP_RW_5
+display_text $VP_TX $VP_TY 'VP_W4'
+return
+:VP_RW_5
+if
+  $VP_RCODE == 5
+jf @VP_RW_6
+display_text $VP_TX $VP_TY 'VP_W5'
+return
+:VP_RW_6
+if
+  $VP_RCODE == 6
+jf @VP_RW_7
+display_text $VP_TX $VP_TY 'VP_W6'
+return
+:VP_RW_7
+display_text $VP_TX $VP_TY 'VP_W7'
+return
+
+// Text look for the next display_text (the game forgets it after each line)
+:VP_TXTSTYLE
+set_text_font 1
+set_text_scale 0.5 1.2
+set_text_colour 255 255 255 255
+set_text_justify 0
+set_text_centre 0
+set_text_right_justify 0
+set_text_background 0
+set_text_proportional 1
+set_text_wrapx 620.0       // default wraps at x 182, too narrow
 return
 
 // ---------------------------------------------------------------------

@@ -1,6 +1,6 @@
 // =====================================================================
 //  VCPD 1984 for GTA Vice City (PC data, runs on the Vita reVC build)
-//  v0.9 - needs SANNY BUILDER 4, edit mode: GTA Vice City
+//  v0.10 - needs SANNY BUILDER 4, edit mode: GTA Vice City
 //  Written in Sanny 4 command syntax; every command was checked against
 //  Sanny's own VC command library (name, inputs, outputs, order).
 //
@@ -57,12 +57,12 @@ int $VP_UPEDM, $VP_UPT, $VP_UTIME, $VP_VIC, $VP_VICOK, $VP_VOICE, $VP_VOICEON, $
 int $VP_WARRANTP, $VP_RB, $VP_RBT, $VP_RBOK, $VP_RBBLIP, $VP_RB1CAR, $VP_RB2CAR, $VP_RB1DRV
 int $VP_RB2DRV, $VP_RBP, $VP_OCAR, $VP_OCAROK, $VP_REPORT, $VP_TIXSHARE, $VP_FINE, $VP_TSEL
 int $VP_TMAX, $VP_TBASE, $VP_CHKD, $VP_BRTD, $VP_RCHK, $VP_RWAR, $VP_RSTO, $VP_RDUI
-int $VP_RCON, $VP_RLAST, $VP_RCODE, $VP_CSTRONG, $VP_CWEAK, $VP_CONV, $VP_DISM, $VP_CPAY
-int $VP_CONVSTRONG, $VP_CONVWEAK, $VP_PAYCONV, $VP_STRONG
+int $VP_RCON, $VP_RL1, $VP_RL2, $VP_RL3, $VP_RCODE, $VP_CSTRONG, $VP_CWEAK, $VP_CONV, $VP_DISM, $VP_CPAY
+int $VP_CONVSTRONG, $VP_CONVWEAK, $VP_PAYCONV, $VP_STRONG, $VP_ARMED, $VP_PRISSTR
 float $VP_CX, $VP_CY, $VP_CZ, $VP_DIST, $VP_DX, $VP_DY, $VP_SPEED, $VP_STX
 float $VP_STY, $VP_STZ, $VP_UDIST, $VP_UX, $VP_UY, $VP_UZ, $VP_X, $VP_X2
 float $VP_X3, $VP_Y, $VP_Y2, $VP_Y3, $VP_Z, $VP_Z2, $VP_RBX, $VP_RBY
-float $VP_RBZ, $VP_RBD, $VP_HEAD
+float $VP_RBZ, $VP_RBD, $VP_HEAD, $VP_TX, $VP_TY
 
 :VCPD_START
 script_name 'VCPD'

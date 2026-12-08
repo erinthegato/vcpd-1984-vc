@@ -1,4 +1,4 @@
-# VCPD 1984 for GTA Vice City (Vita) — v0.9
+# VCPD 1984 for GTA Vice City (Vita) — v0.10
 
 A realistic police patrol mod for the Vice City PC game data, played on the Vita.
 You clock in, get a cruiser and a partner, take dispatched calls, run traffic
@@ -46,7 +46,7 @@ voice off in the SETTINGS block: `$VP_VOICEON = 0`.
 | `install.py` | The installer itself |
 | `vcpd1984_vc.txt` | Settings and the off-duty loop (goes in MAIN; Sanny Builder 4) |
 | `vcpd_shift.txt` | The whole shift: calls, stops, MDT, radio, court (added as a new mission) |
-| `vcpd_text.txt` | All on-screen text (127 keys) |
+| `vcpd_text.txt` | All on-screen text (153 keys) |
 | `voice/` | The 18 dispatch voice lines (WAV and MP3) |
 | `vcpd_voice.txt` | Stand-in voice section for manual builds (text only) |
 | `sfx_mission_names.txt` | The game's mission-audio names (from Sanny Builder's library) |
@@ -105,6 +105,11 @@ flowchart LR
   D -->|Domestic| L[Suspect gives up or runs]
   D -->|Shots fired| I[Armed suspect: request backup]
   D -->|Robbery crew| M[3 armed: SWAT + helicopter join]
+  D -->|Hit-and-run| E
+  D -->|Burglary| T[Runs, hides or shoots]
+  T --> J
+  G --> V[Hands up: Cross = check / search / arrest]
+  V --> J
   G --> J[Arrest: Triangle within 3 m]
   H --> J
   L --> J
@@ -144,9 +149,17 @@ flowchart LR
 | L + Left (on foot, on duty) | Mark your station here, for booking prisoners |
 | Triangle | Arrest (on foot, within 3 m) |
 
-**Calls** (odds): stolen car 14%, reckless driver 14%, DUI 13%, robbery on
-foot 12%, domestic disturbance 12%, shoplifter 12%, shots fired 8%, officer
-needs assistance 8%, armed robbery crew 7%.
+**Calls** (odds): stolen car 12%, reckless driver 12%, DUI 11%, robbery on
+foot 10%, domestic disturbance 10%, shoplifter 10%, burglary 8%, shots fired
+7%, officer needs assistance 7%, hit-and-run 7%, armed robbery crew 6%.
+
+- **Burglary in progress:** at 30 m the burglar runs (40%) or hides nearby -
+  the blip goes away, so search the area on foot and walk right up to them.
+  About 15% are armed and shoot. A search finds the stolen jewellery and cash.
+- **Hit-and-run:** a pedestrian is down and a damaged car is driving away.
+  Pull it over (or chase it), run the plate: "vehicle matches the
+  hit-and-run" lets you arrest, and it's a strong court case. Radio EMS for
+  the victim. (No voice line for these two calls yet - text only.)
 
 - **Shoplifter:** at 25 m they either run (30%) or wait. Stop them (Cross),
   search (they match the description, so no consent needed) to find the store
@@ -217,9 +230,16 @@ disable the car:
 When the car is disabled, the driver gives up 60% of the time (+$50) or runs
 on foot.
 
+**Hands up (after a felony stop, a disabled car or a roadblock):** walk up on
+foot and press **Cross** within 3 m for a short menu: check ID and plate,
+search (no consent needed), arrest. **Triangle** still arrests straight away.
+Checking the plate of a stolen car (or the hit-and-run car) before you arrest
+makes the court case strong.
+
 **Court:** at the end of every shift, each arrest goes to court. A **strong
-case** (you ran a check that found a warrant or stolen plate, a breath test
-over the limit, or a search that found something) ends in a conviction 90% of
+case** (you ran a check that found a warrant, a stolen plate or the
+hit-and-run car, a breath test over the limit, or a search that found
+something, and you read them their rights if you booked them) ends in a conviction 90% of
 the time; a **weak case** (no evidence on record, e.g. an arrest after a foot
 chase) only 45%. Each conviction pays $75. A second box after the shift report
 shows "Court: X convicted, Y dismissed, +$Z". Settings: `$VP_CONVSTRONG`,
@@ -234,7 +254,9 @@ top of `vcpd1984_vc.txt`, each with a comment. Change them, recompile, and start
 
 **Booking prisoners:** once per save, stand at a VCPD station door while on
 duty and press **L + Left** to mark it. After an arrest the suspect walks to
-your cruiser; drive into the marker at the station to book them. If you
+your cruiser; drive into the marker at the station to book them. You're asked
+to read them their rights: **Cross** = yes, **Circle** = skip (that arrest's
+court case becomes weak). If you
 haven't marked a station, or the prisoner can't reach the car in 30 s, a
 transport unit takes them instead.
 
@@ -244,12 +266,9 @@ page 3. Rank and the marked station are saved when you save the game at a
 safehouse (save after your shift — saving is blocked while on duty).
 
 **MDT pages:** 1 current call · 2 last ID/plate/breath check · 3 career rank and arrests ·
-4 records for this shift: number of ID/plate checks, warrants found, stolen
-vehicles found, DUIs (over the limit) and contraband finds, plus your last 3
-results as a number read left to right, oldest first (1 Clear, 2 Stolen,
-3 Warrant, 4 DUI, 5 Sober, 6 Contraband - so `135` = Clear, Warrant, Sober).
-Vice City can't put numbers inside the help box, so the numbers show on the
-line at the bottom of the screen.
+4 records for this shift: ID/plate checks, warrants found, stolen vehicles,
+DUIs and contraband finds, plus your last 3 results in words (e.g. "Clear
+Warrant DUI", oldest first).
 **Radio:** 10-8 in service · backup (1 cruiser, 2 officers) · EMS (ambulance) ·
 clear call · new cruiser (if yours is wrecked) · spike strip and roadblock (pursuits only) · 10-42 end shift. One support
 unit at a time.
@@ -334,20 +353,32 @@ and mission space is used.
 
 Sanny Builder runs on Windows, so this hasn't been compiled or played yet.
 What has been checked:
-- All 90 commands match Sanny Builder's official Vice City command library
+- All 104 commands match Sanny Builder's official Vice City command library
   (name, number of inputs and outputs, and their order).
-- `script_lint.py`: all 353 labels and 127 text keys match, and the shift
+- `script_lint.py`: all 403 labels and 153 text keys match, and the shift
   mission never jumps into MAIN (or the other way round).
 - Button, ped type and weapon numbers match the library's lists.
 - Deepest chain of nested script calls: 5, counting the mission's own (the game allows 6).
 - The GitHub build compiles it with the real Sanny Builder, and the private
   build compiles it into your own main.scm and checks the sizes.
 
-Still to confirm on the Vita: that the shift starts as a mission (L + Up),
+Still to confirm on the Vita: how the Records page text looks (size and
+position), that the hit-and-run victim lies down (the script sets their
+health to 0), that the shift starts as a mission (L + Up),
 that dying or getting busted on duty ends it cleanly, the button mapping of
 your build, and that the
 model names `#HMYST`, `#STALLION`, `#MEDIC`, `#ENFORCER`, `#SWAT`, `#POLMAV`
 exist in your `data` files, and that `get_random_car_of_type_in_area` with model -1 picks any car.
+
+## Changes in v0.10
+- After a felony stop, disabled car or roadblock: Cross opens check / search /
+  arrest, so pursuit arrests can be strong court cases.
+- New calls: burglary in progress (runs, hides or shoots) and hit-and-run
+  (plate check matches the car). Call odds rebalanced.
+- Booking asks you to read the suspect their rights; skipping makes the case weak.
+- MDT Records page shows words ("Clear", "Warrant", "DUI"...) and labelled
+  counters, drawn on screen.
+- **Text changed:** the installer re-adds it automatically. Start a new game.
 
 ## Changes in v0.9
 - **More room:** the shift now runs as its own mission after the game's last

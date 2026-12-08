@@ -26,6 +26,8 @@ VP_NODR = That car has nobody driving it.
 VP_BSYC = Finish your current call (or book your prisoner) first.
 VP_C10  = ~y~Dispatch:~w~ Shoplifter just left a store nearby. Suspect on foot, code 2.
 VP_C11  = ~y~Dispatch:~w~ ~r~Officer needs assistance!~w~ Shots fired at a unit. Code 3.
+VP_C12  = ~y~Dispatch:~w~ ~r~Hit-and-run!~w~ Pedestrian down. A damaged car is leaving the scene. Code 3.
+VP_C13  = ~y~Dispatch:~w~ Burglary in progress. Suspect on foot, may be armed. Code 3.
 VP_C7   = ~y~Dispatch:~w~ ~r~Armed robbery crew, three suspects.~w~ SWAT and air unit rolling.
 
 # --- on scene ---
@@ -40,12 +42,16 @@ VP_SU3  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~  Ask questions~n~
 VP_SU4  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~  Ask questions~n~  Search~n~~y~> Write a ticket~w~~n~  Arrest~n~  Let go with a warning
 VP_SU5  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~  Ask questions~n~  Search~n~  Write a ticket~n~~y~> Arrest~w~~n~  Let go with a warning
 VP_SU6  = ~b~Stop~w~~n~  Check ID and plate~n~  Breath test~n~  Ask questions~n~  Search~n~  Write a ticket~n~  Arrest~n~~y~> Let go with a warning~w~
+VP_DM0  = ~b~Suspect~w~ (hands up)~n~~y~> Check ID and plate~w~~n~  Search~n~  Arrest
+VP_DM1  = ~b~Suspect~w~ (hands up)~n~  Check ID and plate~n~~y~> Search~w~~n~  Arrest
+VP_DM2  = ~b~Suspect~w~ (hands up)~n~  Check ID and plate~n~  Search~n~~y~> Arrest~w~
 VP_Q1   = They answer calmly. Nothing seems off.
 VP_Q2   = ~y~They're nervous and the story doesn't add up.~w~~n~That's probable cause to search.
 VP_S0   = Search done. Nothing illegal found.
 VP_S1   = ~r~Search: drugs found.~w~ You can arrest.
 VP_S2   = ~r~Search: illegal weapon found.~w~ You can arrest.
 VP_S3   = ~r~Search: store items with the tags still on.~w~ You can arrest.
+VP_S4   = ~r~Search: jewellery and cash from the burglary.~w~ You can arrest.
 VP_SREF = They refuse the search. You need probable cause.
 VP_WARN = Let go with a warning.
 VP_TK0  = ~b~Ticket~w~ (Circle = back)~n~~y~> Speeding  $100~w~~n~  Reckless driving  $150~n~  Running a red light  $75~n~  No insurance  $200
@@ -57,16 +63,16 @@ VP_TK5  = ~b~Ticket~w~ (Circle = back)~n~  Jaywalking  $25~n~~y~> Disturbing the
 VP_TIX  = Ticket written: $~1~ fine. Your share +$~1~. They're free to go.
 VP_NOPC = No reason to arrest yet. Check ID, test, or search first.
 VP_PUR  = ~r~Pursuit!~w~ Felony stop: ~y~L + Right~w~ within 25 m. Or ram, box in or shoot out the tyres.
-VP_FEL  = Felony stop: the suspect is out with hands up. Move in and arrest (Triangle).
+VP_FEL  = Felony stop: the suspect is out with hands up. Walk up: ~y~Cross~w~ = check/search, ~y~Triangle~w~ = arrest.
 VP_FOOT = The suspect bailed out and is running!
-VP_DIS  = ~g~Car disabled!~w~ The driver is giving up. Move in and arrest (Triangle). +$50
+VP_DIS  = ~g~Car disabled!~w~ The driver is giving up. Walk up: ~y~Cross~w~ = check/search, ~y~Triangle~w~ = arrest. +$50
 VP_TYR  = Tyre burst - the suspect car is slowing down.
 VP_SPKR = ~y~Dispatch:~w~ Spike strip going down ahead of the suspect. Keep them on this road.
 VP_SPKH = ~g~The suspect hit the spike strip!~w~
 VP_SPKU = ~y~Dispatch:~w~ The spike strip for this call has already been used.
 VP_RBR  = ~y~Dispatch:~w~ Units setting up a roadblock ahead of the suspect.
 VP_RBS  = ~y~Dispatch:~w~ Roadblock in place (yellow blip). Push the suspect into it.
-VP_RBST = ~g~The suspect stopped at the roadblock!~w~ Move in and arrest (Triangle). +$50
+VP_RBST = ~g~The suspect stopped at the roadblock!~w~ Walk up: ~y~Cross~w~ = check/search, ~y~Triangle~w~ = arrest. +$50
 VP_RBRM = ~r~The suspect smashed through the roadblock!~w~
 VP_RBU  = ~y~Dispatch:~w~ The roadblock for this call has already been used.
 VP_NOPR = ~y~Dispatch:~w~ Roadblocks are for vehicle pursuits only.
@@ -75,6 +81,8 @@ VP_RUN  = The suspect is running! Catch up and press Triangle.
 VP_SHOT = ~r~The suspect is shooting!~w~ Take cover. Radio for backup.
 VP_DOWN = Suspect down. Call closed.
 VP_DCMP = The suspect stops fighting and puts their hands up. Arrest them (Triangle).
+VP_HIDE = The suspect saw you coming and is ~y~hiding~w~ nearby. Search the area on foot.
+VP_FND  = ~g~Found them!~w~ They give up. Walk up and press ~y~Cross~w~.
 VP_SHPS = They match the description and are waiting. Walk up and press ~y~Cross~w~.
 VP_ODWN = ~r~Officer down!~w~ Stop the shooter.
 VP_OSAF = ~g~The officer is safe.~w~ Good work. +$100
@@ -85,6 +93,9 @@ VP_STM  = ~g~Station marked.~w~ Book prisoners by parking in the marker here.
 VP_BOOK = ~g~Suspect in custody.~w~ +$100~n~They're getting in your cruiser. Drive to the station (yellow blip).
 VP_TRN  = ~g~Suspect in custody.~w~ +$100~n~Transport unit took them. Tip: L + Left at your station door marks it for booking.
 VP_TRN2 = The prisoner was handed to a transport unit.
+VP_MIR  = ~b~Booking~w~~n~Read them their rights?~n~~y~Cross~w~ = yes~n~~y~Circle~w~ = skip (weak court case)
+VP_MIRY = You read them their rights.
+VP_MIRN = ~r~No rights read.~w~ The defence will love that - this case is now weak.
 VP_BKD  = ~g~Prisoner booked.~w~ +$150
 VP_PDD  = ~r~Your prisoner is dead.~w~ Internal affairs will want a word.
 
@@ -106,12 +117,15 @@ VP_M8   = ~b~MDT 1/4 - Call~w~~n~Traffic stop (your own)~n~Lights on, stay behin
 VP_M9   = ~b~MDT 1/4 - Call~w~~n~Field contact~n~Talk to them (Cross).
 VP_M10  = ~b~MDT 1/4 - Call~w~~n~Shoplifter, on foot~n~Code 2~n~Stop them, search, arrest.
 VP_M11  = ~b~MDT 1/4 - Call~w~~n~Officer needs assistance~n~Code 3~n~Armed suspect. Protect the officer.
+VP_M12  = ~b~MDT 1/4 - Call~w~~n~Hit-and-run~n~Code 3~n~Stop the damaged car, check the plate.~n~Victim down: radio EMS.
+VP_M13  = ~b~MDT 1/4 - Call~w~~n~Burglary in progress~n~Code 3~n~May be armed. Runs or hides.
 VP_M7   = ~b~MDT 1/4 - Call~w~~n~Armed robbery crew (3)~n~Code 3~n~SWAT and air unit assigned.
 VP_P0   = ~b~MDT 2/4 - Check~w~~n~No checks run yet.
 VP_P1   = ~b~MDT 2/4 - Check~w~~n~ID valid~n~Plate: clear~n~~g~No warrants~w~
 VP_P2   = ~b~MDT 2/4 - Check~w~~n~Plate: ~r~reported stolen~w~~n~Arrest allowed.
 VP_P3   = ~b~MDT 2/4 - Check~w~~n~~r~Active warrant~w~~n~Arrest allowed.
 VP_P5   = ~b~MDT 2/4 - Check~w~~n~Breath test: ~g~under the limit~w~
+VP_P7   = ~b~MDT 2/4 - Check~w~~n~Plate: ~r~vehicle matches the hit-and-run~w~~n~Arrest allowed.
 VP_P4   = ~b~MDT 2/4 - Check~w~~n~Breath test: ~r~over the limit~w~~n~Arrest allowed (DUI).
 VP_R0   = ~b~MDT 3/4 - Career~w~~n~Rank: Officer~n~Next rank at 5 arrests.
 VP_R1   = ~b~MDT 3/4 - Career~w~~n~Rank: Senior Officer~n~Next rank at 15 arrests.
@@ -119,8 +133,20 @@ VP_R2   = ~b~MDT 3/4 - Career~w~~n~Rank: Sergeant~n~Next rank at 30 arrests.
 VP_R3   = ~b~MDT 3/4 - Career~w~~n~Rank: Lieutenant~n~Next rank at 50 arrests.
 VP_R4   = ~b~MDT 3/4 - Career~w~~n~Rank: Captain
 VP_MSA  = Career arrests: ~1~
-VP_RECH = ~b~MDT 4/4 - Records~w~ (this shift)~n~Last checks, oldest to newest:~n~1 Clear  2 Stolen  3 Warrant~n~4 DUI  5 Sober  6 Contraband
-VP_REC  = Checks ~1~  Warrants ~1~  Stolen ~1~  DUI ~1~  Contraband ~1~~n~Last checks: ~1~
+VP_RECH = ~b~MDT 4/4 - Records~w~~n~This shift
+VP_RCK  = ID/plate checks: ~1~
+VP_RWR  = Warrants found: ~1~
+VP_RST  = Stolen vehicles: ~1~
+VP_RDU  = DUIs: ~1~
+VP_RCN  = Contraband finds: ~1~
+VP_RLS  = Last checks (oldest first):
+VP_W1   = ~g~Clear
+VP_W2   = ~r~Stolen
+VP_W3   = ~r~Warrant
+VP_W4   = ~r~DUI
+VP_W5   = ~g~Sober
+VP_W6   = ~r~Contraband
+VP_W7   = ~r~Hit-and-run
 
 # --- radio (Up/Down to pick, Cross to send, Circle to close) ---
 VP_RD0  = ~b~Radio~w~~n~~y~> 10-8 In service~w~~n~  Backup~n~  EMS~n~  Clear call~n~  New cruiser~n~  Spike strip~n~  Roadblock~n~  10-42 End shift
