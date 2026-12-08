@@ -2779,7 +2779,6 @@ return
 
 // Text look for the next display_text (the game forgets it after each line)
 :VP_TXTSTYLE
-set_text_font 1
 set_text_scale 0.5 1.2
 set_text_colour 255 255 255 255
 set_text_justify 0

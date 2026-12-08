@@ -8,7 +8,10 @@ from pathlib import Path
 
 # usage: python check_library.py <script.txt> <path to sannybuilder/library>/vc/vc.json
 LIB = json.load(open(sys.argv[2] if len(sys.argv) > 2 else "library/vc/vc.json"))
-BY_NAME = {c["name"].lower(): c for e in LIB["extensions"] for c in e["commands"]}
+# Only the game's own commands ("default"): CLEO and other extensions need
+# extra plugins the Vita build doesn't have (Sanny refuses them without {$USE})
+BY_NAME = {c["name"].lower(): c for e in LIB["extensions"] if e["name"] == "default" for c in e["commands"]}
+OTHER = {c["name"].lower(): e["name"] for e in LIB["extensions"] if e["name"] != "default" for c in e["commands"]}
 VALUE = re.compile(r"'[^']*'|\$\w+|\d+@|#\w+|-?\d+\.\d+|-?\d+|@\w+")
 KEYWORDS = {"if", "jf", "jump", "gosub", "return", "else_jump", "int", "float"}
 
@@ -27,6 +30,9 @@ for n, raw in enumerate(lines, 1):
     if name not in BY_NAME:
         # plain maths/assignment like "$A = 1", "$A += 2.0", "$A = $B", or a comparison
         if re.fullmatch(r"[\$\w@]+\s*([-+*/]?=|==|<=|>=|<|>)\s*[\$\w@.#-]+", t):
+            continue
+        if name in OTHER:
+            errors.append(f"line {n}: {name} is a {OTHER[name]} command, not a plain Vice City one: {raw.strip()}")
             continue
         errors.append(f"line {n}: unknown command or statement: {raw.strip()}")
         continue

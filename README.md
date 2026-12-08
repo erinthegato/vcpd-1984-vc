@@ -353,7 +353,7 @@ and mission space is used.
 
 Sanny Builder runs on Windows, so this hasn't been compiled or played yet.
 What has been checked:
-- All 104 commands match Sanny Builder's official Vice City command library
+- All 103 commands match Sanny Builder's official Vice City command library
   (name, number of inputs and outputs, and their order).
 - `script_lint.py`: all 403 labels and 153 text keys match, and the shift
   mission never jumps into MAIN (or the other way round).
