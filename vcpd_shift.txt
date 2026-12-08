@@ -119,8 +119,23 @@ jf @VP_DBG_6
 print_with_number_now 'VP_DBG' 6 2000 1
 wait 600
 :VP_DBG_6
-$VP_PARTNER = create_char_as_passenger $VP_CAR 6 #COP 0
+// partner: created on foot next to the cruiser, then gets in by themselves
+$VP_X2, $VP_Y2, $VP_Z2 = get_offset_from_car_in_world_coords $VP_CAR 3.0 0.0 0.0
+$VP_PARTNER = create_char $VP_COPPT #COP $VP_X2 $VP_Y2 $VP_Z2
 $VP_PARTNEROK = 1
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_61
+print_with_number_now 'VP_DBG' 61 2000 1
+wait 600
+:VP_DBG_61
+set_char_obj_enter_car_as_passenger $VP_PARTNER $VP_CAR
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_62
+print_with_number_now 'VP_DBG' 62 2000 1
+wait 600
+:VP_DBG_62
 if
   $VP_DEBUG == 1
 jf @VP_DBG_7
@@ -633,7 +648,7 @@ if
 jf @VP_CS_HELI
 $VP_UMODEL = #ENFORCER
 $VP_UPEDM = #SWAT
-$VP_UPT = 6
+$VP_UPT = $VP_COPPT
 gosub @VP_UNIT
 :VP_CS_HELI
 request_model #POLMAV
@@ -648,7 +663,7 @@ jf @VP_LOAD4
 $VP_X2, $VP_Y2, $VP_Z2 = get_offset_from_char_in_world_coords $VP_ME 0.0 -40.0 0.0
 $VP_X2, $VP_Y2, $VP_Z2 = get_closest_car_node $VP_X2 $VP_Y2 $VP_Z2
 $VP_HELI = create_car #POLMAV $VP_X2 $VP_Y2 $VP_Z2
-$VP_HPIL = create_char_inside_car $VP_HELI 6 #COP
+$VP_HPIL = create_char_inside_car $VP_HELI $VP_COPPT #COP
 $VP_HELIOK = 1
 $VP_Z2 = $VP_CZ
 $VP_Z2 += 30.0
@@ -676,7 +691,7 @@ car_set_idle $VP_OCAR
 switch_car_siren $VP_OCAR 1
 $VP_X2 = $VP_X
 $VP_X2 += 4.0
-$VP_VIC = create_char 6 #COP $VP_X2 $VP_Y $VP_Z
+$VP_VIC = create_char $VP_COPPT #COP $VP_X2 $VP_Y $VP_Z
 $VP_VICOK = 1
 give_weapon_to_char $VP_VIC 17 60
 set_char_obj_kill_char_any_means $VP_SUS $VP_VIC
@@ -1806,14 +1821,14 @@ if
   $VP_PUNITS == 0
 jf @VP_PN_SECOND
 $VP_P1CAR = create_car #POLICE $VP_X2 $VP_Y2 $VP_Z2
-$VP_P1DRV = create_char_inside_car $VP_P1CAR 6 #COP
+$VP_P1DRV = create_char_inside_car $VP_P1CAR $VP_COPPT #COP
 switch_car_siren $VP_P1CAR 1
 set_car_ram_car $VP_P1CAR $VP_SCAR
 set_car_cruise_speed $VP_P1CAR 42.0
 jump @VP_PN_DONE
 :VP_PN_SECOND
 $VP_P2CAR = create_car #POLICE $VP_X2 $VP_Y2 $VP_Z2
-$VP_P2DRV = create_char_inside_car $VP_P2CAR 6 #COP
+$VP_P2DRV = create_char_inside_car $VP_P2CAR $VP_COPPT #COP
 switch_car_siren $VP_P2CAR 1
 set_car_ram_car $VP_P2CAR $VP_SCAR
 set_car_cruise_speed $VP_P2CAR 42.0
@@ -1855,8 +1870,8 @@ $VP_RB2CAR = create_car #POLICE $VP_X2 $VP_Y2 $VP_RBZ
 set_car_heading $VP_RB2CAR $VP_HEAD
 car_set_idle $VP_RB2CAR
 switch_car_siren $VP_RB2CAR 1
-$VP_RB1DRV = create_char_inside_car $VP_RB1CAR 6 #COP
-$VP_RB2DRV = create_char_inside_car $VP_RB2CAR 6 #COP
+$VP_RB1DRV = create_char_inside_car $VP_RB1CAR $VP_COPPT #COP
+$VP_RB2DRV = create_char_inside_car $VP_RB2CAR $VP_COPPT #COP
 set_char_obj_leave_car $VP_RB1DRV $VP_RB1CAR
 set_char_obj_leave_car $VP_RB2DRV $VP_RB2CAR
 mark_model_as_no_longer_needed #POLICE
@@ -2433,7 +2448,7 @@ $VP_UTIME = $VP_NOW
 if and
   $VP_STAGE == 5
   $VP_SUSOK == 1
-  $VP_UPT == 6
+  $VP_UPT == $VP_COPPT
 jf @VP_RET
 set_char_obj_kill_char_on_foot $VP_UPED1 $VP_SUS
 set_char_obj_kill_char_on_foot $VP_UPED2 $VP_SUS
@@ -2903,7 +2918,7 @@ if
 jf @VP_DO_BUSY
 $VP_UMODEL = #POLICE
 $VP_UPEDM = #COP
-$VP_UPT = 6
+$VP_UPT = $VP_COPPT
 gosub @VP_UNIT
 print_now 'VP_BKO' 5000 1
 $VP_VOICE = 9

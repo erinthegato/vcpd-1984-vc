@@ -1,4 +1,4 @@
-# VCPD 1984 for GTA Vice City (Vita) — v0.10
+# VCPD 1984 for GTA Vice City (Vita) — v0.10.1
 
 A realistic police patrol mod for the Vice City PC game data, played on the Vita.
 You clock in, get a cruiser and a partner, take dispatched calls, run traffic
@@ -20,7 +20,8 @@ GTA Vice City).
    press Enter. Optional: connect the Vita in VitaShell (USB) and drag the
    Vita's `gtavc` folder in too (e.g. `E:\data\rt\gtavc`), so the files are
    copied over for you. Otherwise press Enter.
-3. Start a **new game** on the Vita and press **L + Up** on foot.
+3. Start a **new game** on the Vita, walk to a **police station** (light blue blip on the radar),
+   stand in the marker at the door and press **L + Up**.
 
 The installer finds Sanny Builder itself, backs up everything first, adds the
 text, installs the dispatch voice, decompiles your **original** `main.scm`,
@@ -94,7 +95,7 @@ Backups are saved in a `vc_backups` folder next to `gtavc`.
 
 ```mermaid
 flowchart LR
-  A[L + Up on foot: clock in] --> B[Patrol]
+  A[L + Up at a police station: clock in] --> B[Patrol]
   B --> C[Dispatch call]
   C --> D{What call?}
   D -->|Reckless driver| E[Follow 3 s within 14 m: pull over]
@@ -138,7 +139,7 @@ flowchart LR
 
 | Button | What it does |
 | --- | --- |
-| L + Up (on foot, off duty) | Start your shift |
+| L + Up (on foot, off duty, in the marker at a police station) | Start your shift. That station is where you book prisoners |
 | L + Up (in your cruiser) | MDT. Left/Right = page, Circle = close |
 | L + Down | Radio. Up/Down = pick, Cross = send, Circle = close |
 | L + Square (in your cruiser) | Lights and siren on/off |
@@ -369,6 +370,16 @@ that dying or getting busted on duty ends it cleanly, the button mapping of
 your build, and that the
 model names `#HMYST`, `#STALLION`, `#MEDIC`, `#ENFORCER`, `#SWAT`, `#POLMAV`
 exist in your `data` files, and that `get_random_car_of_type_in_area` with model -1 picks any car.
+
+## Changes in v0.10.1
+- **Clock in at a police station:** the four stations (Vice Point, Washington Beach,
+  Downtown, Little Havana) have light blue radar blips and a marker at the door.
+  L + Up only starts a shift there (setting `$VP_STNONLY`, 0 = anywhere). The station
+  you clock in at becomes your booking station.
+- **Crash fix attempt (step 6):** officers the mod creates now use ped type
+  `$VP_COPPT` = 4 instead of the game's police type 6, which crashed on the Vita
+  build when the partner was created. The partner now spawns next to the cruiser
+  and gets in. New debug steps 61 and 62 around the partner.
 
 ## Changes in v0.10
 - After a felony stop, disabled car or roadblock: Cross opens check / search /

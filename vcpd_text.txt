@@ -4,6 +4,7 @@
 # ~n~ new line   ~1~ number   ~y~ yellow  ~r~ red  ~g~ green  ~w~ white
 
 # --- shift ---
+VP_GOST = Go to a ~b~police station~w~ (blue blip), stand in the marker at the door and press L + Up.
 VP_ON   = ~b~VCPD 1984~w~ - on duty. Cruiser and partner are here.~n~L + Up in the car: MDT. L + Down: radio.
 VP_REP  = ~b~Shift report~w~~n~Arrests ~1~  Tickets ~1~  Booked ~1~~n~Felony stops ~1~  Pay $~1~~n~Career arrests ~1~
 VP_CRT  = ~b~Court~w~~n~~g~~1~ convicted~w~, ~r~~1~ dismissed~w~~n~Conviction bonus +$~1~

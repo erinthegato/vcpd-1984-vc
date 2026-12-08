@@ -1,6 +1,6 @@
 // =====================================================================
 //  VCPD 1984 for GTA Vice City (PC data, runs on the Vita reVC build)
-//  v0.10 - needs SANNY BUILDER 4, edit mode: GTA Vice City
+//  v0.10.1 - needs SANNY BUILDER 4, edit mode: GTA Vice City
 //  Written in Sanny 4 command syntax; every command was checked against
 //  Sanny's own VC command library (name, inputs, outputs, order).
 //
@@ -58,7 +58,8 @@ int $VP_WARRANTP, $VP_RB, $VP_RBT, $VP_RBOK, $VP_RBBLIP, $VP_RB1CAR, $VP_RB2CAR,
 int $VP_RB2DRV, $VP_RBP, $VP_OCAR, $VP_OCAROK, $VP_REPORT, $VP_TIXSHARE, $VP_FINE, $VP_TSEL
 int $VP_TMAX, $VP_TBASE, $VP_CHKD, $VP_BRTD, $VP_RCHK, $VP_RWAR, $VP_RSTO, $VP_RDUI
 int $VP_RCON, $VP_RL1, $VP_RL2, $VP_RL3, $VP_RCODE, $VP_CSTRONG, $VP_CWEAK, $VP_CONV, $VP_DISM, $VP_CPAY
-int $VP_CONVSTRONG, $VP_CONVWEAK, $VP_PAYCONV, $VP_STRONG, $VP_ARMED, $VP_PRISSTR
+int $VP_CONVSTRONG, $VP_CONVWEAK, $VP_PAYCONV, $VP_STRONG, $VP_ARMED, $VP_PRISSTR, $VP_COPPT
+int $VP_STNONLY, $VP_ATSTN, $VP_SB1, $VP_SB2, $VP_SB3, $VP_SB4
 float $VP_CX, $VP_CY, $VP_CZ, $VP_DIST, $VP_DX, $VP_DY, $VP_SPEED, $VP_STX
 float $VP_STY, $VP_STZ, $VP_UDIST, $VP_UX, $VP_UY, $VP_UZ, $VP_X, $VP_X2
 float $VP_X3, $VP_Y, $VP_Y2, $VP_Y3, $VP_Z, $VP_Z2, $VP_RBX, $VP_RBY
@@ -98,6 +99,9 @@ $VP_DRUGP = 15            // % carrying drugs
 $VP_GUNP = 8              // % carrying an illegal weapon
 $VP_PEDFLEEP = 10         // % of people stopped on foot who run
 $VP_RBP = 50              // % of drivers who stop at a roadblock (the rest ram through)
+$VP_STNONLY = 1           // 1 = clock in only at a police station (blue blips), 0 = anywhere
+$VP_COPPT = 4             // ped type for officers the mod creates: 4 = safe (Vita build crashed
+                          // creating type 6), 6 = the game's own police AI (try if you like)
 $VP_CONVSTRONG = 90       // court: % of strong cases that end in a conviction
 $VP_CONVWEAK = 45         // court: % of weak cases that end in a conviction
 $VP_PAYCONV = 75          // pay: each conviction (paid at the end of the shift)
@@ -112,8 +116,22 @@ $VP_REPORT = 0
 //  shift mission (vcpd_shift.txt). 0@ = its mission number: the
 //  installer passes it in the start_new_script line.
 // ---------------------------------------------------------------------
+// Police stations (the game's own "busted" restart points): light blue radar blips
+$VP_SB1 = add_blip_for_coord 508.9 506.8 10.3   // Vice Point
+change_blip_display $VP_SB1 2
+change_blip_colour $VP_SB1 2
+$VP_SB2 = add_blip_for_coord 398.8 -469.7 10.7   // Washington Beach
+change_blip_display $VP_SB2 2
+change_blip_colour $VP_SB2 2
+$VP_SB3 = add_blip_for_coord -659.5 760.4 10.5   // Downtown
+change_blip_display $VP_SB3 2
+change_blip_colour $VP_SB3 2
+$VP_SB4 = add_blip_for_coord -871.9 -682.3 10.2   // Little Havana
+change_blip_display $VP_SB4 2
+change_blip_colour $VP_SB4 2
+
 :VP_IDLE
-wait 250
+wait 0
 if
   is_player_playing $PLAYER_CHAR
 jf @VP_IDLE
@@ -135,11 +153,52 @@ print_with_3_numbers 'VP_CRT' $VP_CONV $VP_DISM $VP_CPAY 8000 1
 if
   $ONMISSION == 0
 jf @VP_IDLE
+// at a police station? (also draws the marker at each station door)
+$VP_ATSTN = 0
+if
+  locate_char_on_foot_3d $VP_ME 508.9 506.8 10.3 3.0 3.0 2.0 1
+jf @VP_STN_1
+$VP_ATSTN = 1
+:VP_STN_1
+if
+  locate_char_on_foot_3d $VP_ME 398.8 -469.7 10.7 3.0 3.0 2.0 1
+jf @VP_STN_2
+$VP_ATSTN = 2
+:VP_STN_2
+if
+  locate_char_on_foot_3d $VP_ME -659.5 760.4 10.5 3.0 3.0 2.0 1
+jf @VP_STN_3
+$VP_ATSTN = 3
+:VP_STN_3
+if
+  locate_char_on_foot_3d $VP_ME -871.9 -682.3 10.2 3.0 3.0 2.0 1
+jf @VP_STN_4
+$VP_ATSTN = 4
+:VP_STN_4
 if and
   is_button_pressed 0 4
   is_button_pressed 0 8
   not is_char_in_any_car $VP_ME
 jf @VP_IDLE
+if or
+  $VP_STNONLY == 0
+  $VP_ATSTN > 0
+jf @VP_IDLE_NOSTN
+// clocked in at a station: book prisoners here (L + Left can still mark another)
+if
+  $VP_ATSTN > 0
+jf @VP_IDLE_REL
+$VP_STX, $VP_STY, $VP_STZ = get_char_coordinates $VP_ME
+$VP_STSET = 1
+jump @VP_IDLE_REL
+:VP_IDLE_NOSTN
+print_now 'VP_GOST' 4000 1
+:VP_IDLE_NREL
+wait 0
+if
+  is_button_pressed 0 8
+jf @VP_IDLE
+jump @VP_IDLE_NREL
 :VP_IDLE_REL
 wait 0
 if
