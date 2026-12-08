@@ -86,15 +86,20 @@ def depth(label, stack=()):
     text = "\n".join(lines)
     start = text.index(f"\n:{label}\n") + 1
     body = text[start:].splitlines()[1:]
-    calls = set()
+    calls, tails = set(), set()
     for ln in body:
         s = ln.split("//", 1)[0].strip()
         if s.startswith("gosub @"):
             calls.add(s[7:])
+        # "jump @ROUTINE" is a tail call: that routine returns for this one,
+        # so it runs at this routine's level (not one deeper)
+        if s.startswith("jump @") and s[6:] in ROUTINES and s[6:] != label:
+            tails.add(s[6:])
         # stop at the next top-level routine banner
         if s.startswith(":") and s[1:] in ROUTINES and s[1:] != label:
             break
-    d = 1 + max((depth(c, stack + (label,)) for c in calls), default=0)
+    d = max([1 + depth(c, stack + (label,)) for c in calls]
+            + [depth(c, stack + (label,)) for c in tails] + [1])
     memo[label] = d
     return d
 ROUTINES = set()

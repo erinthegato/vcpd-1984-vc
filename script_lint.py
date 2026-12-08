@@ -8,6 +8,12 @@ Checks:
   - every GXT key the script shows exists in the text file (and is <= 7 chars)
   - "if and" / "if or" blocks have 1-8 conditions (the game's limit)
   - lines that start a condition block are followed by "jf" / "else_jump"
+  - code in a mission (after a "//-------------Mission" line) only jumps to
+    labels in the same mission, and MAIN code never jumps into a mission
+    (a mission is loaded into its own space, so those jumps would crash)
+
+Several script files can be given; they're checked as one, in that order:
+  python script_lint.py vcpd1984_vc.txt vcpd_shift.txt vcpd_text.txt
 """
 import re
 import sys
@@ -15,7 +21,10 @@ from pathlib import Path
 
 
 def lint(script_path, text_path):
-    lines = Path(script_path).read_text(encoding="utf-8").splitlines()
+    paths = script_path if isinstance(script_path, (list, tuple)) else [script_path]
+    lines = []
+    for p in paths:
+        lines += Path(p).read_text(encoding="utf-8").splitlines()
     keys = {}
     for line in Path(text_path).read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -26,7 +35,10 @@ def lint(script_path, text_path):
     problems = []
     defined, used, gxt_used = {}, set(), set()
     code = []                                    # (line number, text without comments)
+    section, label_section, jumps = "MAIN", {}, []
     for n, raw in enumerate(lines, 1):
+        if re.match(r"\s*//-+Mission", raw):
+            section = raw.strip()
         text = raw.split("//", 1)[0].strip()
         if not text:
             continue
@@ -36,11 +48,18 @@ def lint(script_path, text_path):
             if name in defined:
                 problems.append(f"line {n}: label {name} defined twice (first on line {defined[name]})")
             defined[name] = n
-        used.update(re.findall(r"@(\w+)", text))
-        gxt_used.update(re.findall(r"(?:GXT|text_box|print_now|print_help|print_with_number_now)\s+'(\w+)'", text))
+            label_section[name] = section
+        for label in re.findall(r"@(\w+)", text):
+            used.add(label)
+            jumps.append((n, section, label))
+        gxt_used.update(re.findall(r"(?:GXT|text_box|print_\w+|print)\s+'(\w+)'", text))
 
     for label in sorted(used - set(defined)):
         problems.append(f"jump to missing label @{label}")
+    for n, section, label in jumps:
+        if label in label_section and label_section[label] != section:
+            problems.append(f"line {n}: jumps to @{label}, which is in another part "
+                            f"({label_section[label].strip('/-') or 'MAIN'}) - missions must stay separate")
     for key in sorted(gxt_used):
         if key not in keys:
             problems.append(f"text key '{key}' is used but not in {Path(text_path).name}")
@@ -76,10 +95,10 @@ def lint(script_path, text_path):
 
 
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) < 3:
         print(__doc__)
         return 2
-    problems, nlabels, nkeys, unused = lint(argv[1], argv[2])
+    problems, nlabels, nkeys, unused = lint(argv[1:-1], argv[-1])
     print(f"{nlabels} labels, {nkeys} text keys used")
     if unused:
         print("Labels never jumped to (fine if they're fall-through):", ", ".join(unused))

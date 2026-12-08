@@ -17,6 +17,7 @@ Commands (python vc_modkit.py -h):
   restore    <gtavc> <backup.zip>          Put a backup back
   audio-list <gtavc> [filter]              List audio files and their format (for voice lines)
   audio-scan <gtavc> <out.txt>             Save every audio file name + format (for the private build)
+  scm-sizes  <main.scm>                    MAIN and mission sizes vs. the game's limits
 
 Standard library only - no pip install needed.
 """
@@ -331,6 +332,45 @@ def looks_like_scm(path):
         return f.read(2) == b"\x02\x00"
 
 
+MAIN_LIMIT = 225512      # bytes of MAIN the game loads (reVC SIZE_MAIN_SCRIPT)
+MISSION_LIMIT = 35000    # bytes of mission space (reVC SIZE_MISSION_SCRIPT)
+
+
+def scm_layout(path):
+    """Read a compiled VC main.scm's header: dict with main_size, largest
+    (biggest mission, as the header says), count and the size of each mission."""
+    b = Path(path).read_bytes()
+    pos = 0
+    for _ in range(2):                       # skip the variables and models segments
+        if b[pos:pos + 3] != b"\x02\x00\x01":
+            raise ValueError("not a compiled Vice City main.scm (segment jump missing)")
+        pos = struct.unpack("<i", b[pos + 3:pos + 7])[0]
+    if b[pos:pos + 3] != b"\x02\x00\x01":
+        raise ValueError("not a compiled Vice City main.scm (mission segment missing)")
+    main_size, largest = struct.unpack("<ii", b[pos + 8:pos + 16])
+    count = struct.unpack("<h", b[pos + 16:pos + 18])[0]
+    offs = list(struct.unpack(f"<{count}i", b[pos + 20:pos + 20 + 4 * count]))
+    sizes = [(offs[i + 1] if i + 1 < count else len(b)) - offs[i] for i in range(count)]
+    return {"main_size": main_size, "largest": largest, "count": count, "sizes": sizes}
+
+
+def cmd_scm_sizes(a):
+    info = scm_layout(a.scm)
+    ok = True
+    left = MAIN_LIMIT - info["main_size"]
+    print(f"MAIN: {info['main_size']:,} bytes of {MAIN_LIMIT:,} ({left:,} left)")
+    if left < 0:
+        print("  [FAIL] MAIN is too big: the game would cut off its end and crash.")
+        ok = False
+    if info["count"]:
+        print(f"Missions: {info['count']}, largest {info['largest']:,} bytes of {MISSION_LIMIT:,}; "
+              f"last mission (VCPD shift once installed): {info['sizes'][-1]:,} bytes")
+        if info["largest"] > MISSION_LIMIT or max(info["sizes"]) > MISSION_LIMIT:
+            print("  [FAIL] a mission is bigger than the game's mission space.")
+            ok = False
+    return 0 if ok else 1
+
+
 def cmd_check(a):
     game = game_folder(a.folder)
     print(f"Checking {game}")
@@ -422,6 +462,7 @@ def build_parser():
     add("restore", cmd_restore, "folder", "backup")
     add("audio-list", cmd_audio_list, "folder", "filter?")
     add("audio-scan", cmd_audio_scan, "folder", "out_file")
+    add("scm-sizes", cmd_scm_sizes, "scm")
     return p
 
 

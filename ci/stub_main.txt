@@ -1,14 +1,33 @@
-// Stand-in MAIN used only by the GitHub build to check that VCPD 1984
-// compiles in Sanny Builder. It is NOT the game's main.scm and isn't
-// installed anywhere; INSTALL.bat builds the real one on your PC.
+DEFINE OBJECTS 1
+DEFINE OBJECT (noname)
+
+DEFINE MISSIONS 1
+DEFINE MISSION 0 AT @STUB_M0           // Stand-in mission
+
+
 //-------------MAIN---------------
+// Stand-in for a decompiled main.scm, used only by the GitHub build to check
+// that VCPD 1984 compiles in Sanny Builder. It is NOT the game's main.scm and
+// isn't installed anywhere. The build runs install.inject() on it - the same
+// step INSTALL.bat runs on your real main.scm - so the shift is compiled as a
+// new mission (mission 1 here) exactly like on your PC.
 script_name 'MAIN'
+declare_mission_flag $ONMISSION
 $PLAYER_CHAR = create_player 0 0.0 0.0 10.0
 $ONMISSION = 0
-start_new_script @VCPD_START
+start_new_script @STUB_LOOP
+:STUB_WAIT
+wait 1000
+goto @STUB_WAIT
 :STUB_LOOP
 wait 1000
 goto @STUB_LOOP
 
-{$INCLUDE vcpd1984_vc.txt}
 //-------------Mission 0---------------
+// Originally: Stand-in mission
+
+:STUB_M0
+script_name 'STUBM0'
+$ONMISSION = 0
+mission_has_finished
+terminate_this_script

@@ -19,14 +19,15 @@ jobs:
       - name: Get Sanny Builder's command library
         run: git clone --depth 1 https://github.com/sannybuilder/library.git sanny-library
 
-      - name: Full script (mod + a sample voice section)
+      - name: Full script (MAIN part + shift mission + a sample voice section)
         env:
           VCPD_NO_PAUSE: "1"
         run: |
           python - <<'EOF'
           import install
-          names = [f"vp{i:02d}" for i in range(1, 16)]
-          full = open("vcpd1984_vc.txt", encoding="utf-8").read() + install.voice_script(names)
+          names = [f"vp{i:02d}" for i in range(1, len(install.VOICE_LINES) + 1)]
+          full = (open("vcpd1984_vc.txt", encoding="utf-8").read()
+                  + open("vcpd_shift.txt", encoding="utf-8").read() + install.voice_script(names))
           open("full_script.txt", "w", encoding="utf-8").write(full)
           EOF
 
@@ -81,22 +82,30 @@ jobs:
           if (-not $exe) { throw "sanny.exe not found in $($zip.Name)" }
           "exe=$($exe.FullName)" >> $env:GITHUB_OUTPUT
 
-      - name: Compile the mod against a stand-in MAIN
+      - name: Compile the mod against a stand-in main.scm
         if: steps.sanny.outputs.skip == 'false'
         shell: pwsh
+        env:
+          VCPD_NO_PAUSE: "1"
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
-          Copy-Item ci/stub_main.txt build/main.txt
-          Copy-Item vcpd_voice.txt build/
+          # the same inject step INSTALL.bat uses: MAIN part + the shift as a new mission,
+          # and a voice section with all the voice lines (real mission-audio names)
+          python -c "import install; from pathlib import Path; Path('build/main.txt').write_text(install.inject(Path('ci/stub_main.txt').read_text()))"
+          if ($LASTEXITCODE) { throw "inject failed" }
+          python -c "import install; from pathlib import Path; n=[l for l in Path('sfx_mission_names.txt').read_text().split() if not l.startswith('#') and len(l) <= 7]; Path('build/vcpd_voice.txt').write_text(install.voice_script(n[:len(install.VOICE_LINES)]))"
+          if ($LASTEXITCODE) { throw "voice section failed" }
           # GitHub's server has no game installed, so Sanny Builder can't look up
           # model names (#POLICE ...). For this compile CHECK only, swap them for
           # numbers. INSTALL.bat on your PC compiles with the real names.
           $ids = @{ POLICE=156; ENFORCER=157; AMBULAN=146; STALLION=169; POLMAV=227;
                     COP=1; SWAT=2; MEDIC=5; COLT45=274; NITESTICK=264 }
-          $text = Get-Content vcpd1984_vc.txt -Raw
-          $text = [regex]::Replace($text, '#([A-Z_][A-Z0-9_]*)', {
-              param($m) if ($ids.ContainsKey($m.Groups[1].Value)) { "$($ids[$m.Groups[1].Value])" } else { "1" } })
-          Set-Content build/vcpd1984_vc.txt $text -NoNewline
+          foreach ($f in @("vcpd1984_vc.txt", "vcpd_shift.txt")) {
+            $text = Get-Content $f -Raw
+            $text = [regex]::Replace($text, '#([A-Z_][A-Z0-9_]*)', {
+                param($m) if ($ids.ContainsKey($m.Groups[1].Value)) { "$($ids[$m.Groups[1].Value])" } else { "1" } })
+            Set-Content "build/$f" $text -NoNewline
+          }
           $src = (Resolve-Path build/main.txt).Path
           $out = Join-Path (Resolve-Path build).Path "main.scm"
           Write-Host "Compiling $src -> $out"
@@ -129,6 +138,9 @@ jobs:
           $b = [System.IO.File]::ReadAllBytes("build/main.scm")
           if ($b[0] -ne 2 -or $b[1] -ne 0) { throw "main.scm doesn't look compiled." }
           Write-Host "Compiled OK: $($b.Length) bytes"
+          # the stand-in MAIN is tiny; what matters here is the shift mission's size
+          python vc_modkit.py scm-sizes build/main.scm
+          if ($LASTEXITCODE) { throw "Too big for the game (see above)." }
 
       - name: Save what Sanny Builder showed (if it got stuck)
         if: always() && steps.sanny.outputs.skip == 'false'
@@ -149,7 +161,7 @@ jobs:
       - name: Build the zip
         run: |
           mkdir -p dist/vcpd_vc
-          cp -r INSTALL.bat UNINSTALL.bat install.py vc_modkit.py vcpd1984_vc.txt vcpd_text.txt \
+          cp -r INSTALL.bat UNINSTALL.bat install.py vc_modkit.py vcpd1984_vc.txt vcpd_shift.txt vcpd_text.txt \
                 vcpd_voice.txt sfx_mission_names.txt script_lint.py test_install.py test_vc_modkit.py \
                 README.md voice tools dist/vcpd_vc/
           cd dist && zip -qr "VCPD_1984_VC_${GITHUB_REF_NAME//\//-}.zip" vcpd_vc

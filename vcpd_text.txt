@@ -5,7 +5,8 @@
 
 # --- shift ---
 VP_ON   = ~b~VCPD 1984~w~ - on duty. Cruiser and partner are here.~n~L + Up in the car: MDT. L + Down: radio.
-VP_REP  = ~b~Shift report~w~~n~Arrests ~1~  Tickets ~2~  Booked ~3~~n~Felony stops ~4~  Pay $~5~~n~Career arrests ~6~
+VP_REP  = ~b~Shift report~w~~n~Arrests ~1~  Tickets ~1~  Booked ~1~~n~Felony stops ~1~  Pay $~1~~n~Career arrests ~1~
+VP_CRT  = ~b~Court~w~~n~~g~~1~ convicted~w~, ~r~~1~ dismissed~w~~n~Conviction bonus +$~1~
 VP_CWR  = Your cruiser is wrecked. Radio (L + Down) for a new one.
 VP_PDN  = ~r~Officer down!~w~ Your partner is gone for this shift.
 
@@ -47,7 +48,13 @@ VP_S2   = ~r~Search: illegal weapon found.~w~ You can arrest.
 VP_S3   = ~r~Search: store items with the tags still on.~w~ You can arrest.
 VP_SREF = They refuse the search. You need probable cause.
 VP_WARN = Let go with a warning.
-VP_TIX  = Ticket issued. +$50. Driver released.
+VP_TK0  = ~b~Ticket~w~ (Circle = back)~n~~y~> Speeding  $100~w~~n~  Reckless driving  $150~n~  Running a red light  $75~n~  No insurance  $200
+VP_TK1  = ~b~Ticket~w~ (Circle = back)~n~  Speeding  $100~n~~y~> Reckless driving  $150~w~~n~  Running a red light  $75~n~  No insurance  $200
+VP_TK2  = ~b~Ticket~w~ (Circle = back)~n~  Speeding  $100~n~  Reckless driving  $150~n~~y~> Running a red light  $75~w~~n~  No insurance  $200
+VP_TK3  = ~b~Ticket~w~ (Circle = back)~n~  Speeding  $100~n~  Reckless driving  $150~n~  Running a red light  $75~n~~y~> No insurance  $200~w~
+VP_TK4  = ~b~Ticket~w~ (Circle = back)~n~~y~> Jaywalking  $25~w~~n~  Disturbing the peace  $50
+VP_TK5  = ~b~Ticket~w~ (Circle = back)~n~  Jaywalking  $25~n~~y~> Disturbing the peace  $50~w~
+VP_TIX  = Ticket written: $~1~ fine. Your share +$~1~. They're free to go.
 VP_NOPC = No reason to arrest yet. Check ID, test, or search first.
 VP_PUR  = ~r~Pursuit!~w~ Felony stop: ~y~L + Right~w~ within 25 m. Or ram, box in or shoot out the tyres.
 VP_FEL  = Felony stop: the suspect is out with hands up. Move in and arrest (Triangle).
@@ -88,30 +95,32 @@ VP_RK3  = ~g~Promoted:~w~ Lieutenant (30 career arrests)
 VP_RK4  = ~g~Promoted:~w~ Captain (50 career arrests)
 
 # --- MDT pages (Left/Right to change page, Circle to close) ---
-VP_M0   = ~b~MDT 1/3 - Call~w~~n~No active call.~n~Waiting for dispatch.
-VP_M1   = ~b~MDT 1/3 - Call~w~~n~Stolen vehicle~n~Code 3~n~Suspect will run. Felony stop.
-VP_M2   = ~b~MDT 1/3 - Call~w~~n~Reckless driver~n~Code 2~n~Follow 3 s within 14 m.
-VP_M3   = ~b~MDT 1/3 - Call~w~~n~Robbery, suspect on foot~n~Code 3~n~Catch and arrest.
-VP_M4   = ~b~MDT 1/3 - Call~w~~n~Shots fired~n~Code 3~n~Armed. Request backup.
-VP_M5   = ~b~MDT 1/3 - Call~w~~n~Possible DUI~n~Code 2~n~Stop the car, breath test (Square).
-VP_M6   = ~b~MDT 1/3 - Call~w~~n~Domestic disturbance~n~Code 3~n~Separate them, arrest the attacker.
-VP_M8   = ~b~MDT 1/3 - Call~w~~n~Traffic stop (your own)~n~Lights on, stay behind it.
-VP_M9   = ~b~MDT 1/3 - Call~w~~n~Field contact~n~Talk to them (Cross).
-VP_M10  = ~b~MDT 1/3 - Call~w~~n~Shoplifter, on foot~n~Code 2~n~Stop them, search, arrest.
-VP_M11  = ~b~MDT 1/3 - Call~w~~n~Officer needs assistance~n~Code 3~n~Armed suspect. Protect the officer.
-VP_M7   = ~b~MDT 1/3 - Call~w~~n~Armed robbery crew (3)~n~Code 3~n~SWAT and air unit assigned.
-VP_P0   = ~b~MDT 2/3 - Check~w~~n~No checks run yet.
-VP_P1   = ~b~MDT 2/3 - Check~w~~n~ID valid~n~Plate: clear~n~~g~No warrants~w~
-VP_P2   = ~b~MDT 2/3 - Check~w~~n~Plate: ~r~reported stolen~w~~n~Arrest allowed.
-VP_P3   = ~b~MDT 2/3 - Check~w~~n~~r~Active warrant~w~~n~Arrest allowed.
-VP_P5   = ~b~MDT 2/3 - Check~w~~n~Breath test: ~g~under the limit~w~
-VP_P4   = ~b~MDT 2/3 - Check~w~~n~Breath test: ~r~over the limit~w~~n~Arrest allowed (DUI).
-VP_R0   = ~b~MDT 3/3 - Career~w~~n~Rank: Officer~n~Next rank at 5 arrests.
-VP_R1   = ~b~MDT 3/3 - Career~w~~n~Rank: Senior Officer~n~Next rank at 15 arrests.
-VP_R2   = ~b~MDT 3/3 - Career~w~~n~Rank: Sergeant~n~Next rank at 30 arrests.
-VP_R3   = ~b~MDT 3/3 - Career~w~~n~Rank: Lieutenant~n~Next rank at 50 arrests.
-VP_R4   = ~b~MDT 3/3 - Career~w~~n~Rank: Captain
+VP_M0   = ~b~MDT 1/4 - Call~w~~n~No active call.~n~Waiting for dispatch.
+VP_M1   = ~b~MDT 1/4 - Call~w~~n~Stolen vehicle~n~Code 3~n~Suspect will run. Felony stop.
+VP_M2   = ~b~MDT 1/4 - Call~w~~n~Reckless driver~n~Code 2~n~Follow 3 s within 14 m.
+VP_M3   = ~b~MDT 1/4 - Call~w~~n~Robbery, suspect on foot~n~Code 3~n~Catch and arrest.
+VP_M4   = ~b~MDT 1/4 - Call~w~~n~Shots fired~n~Code 3~n~Armed. Request backup.
+VP_M5   = ~b~MDT 1/4 - Call~w~~n~Possible DUI~n~Code 2~n~Stop the car, breath test (Square).
+VP_M6   = ~b~MDT 1/4 - Call~w~~n~Domestic disturbance~n~Code 3~n~Separate them, arrest the attacker.
+VP_M8   = ~b~MDT 1/4 - Call~w~~n~Traffic stop (your own)~n~Lights on, stay behind it.
+VP_M9   = ~b~MDT 1/4 - Call~w~~n~Field contact~n~Talk to them (Cross).
+VP_M10  = ~b~MDT 1/4 - Call~w~~n~Shoplifter, on foot~n~Code 2~n~Stop them, search, arrest.
+VP_M11  = ~b~MDT 1/4 - Call~w~~n~Officer needs assistance~n~Code 3~n~Armed suspect. Protect the officer.
+VP_M7   = ~b~MDT 1/4 - Call~w~~n~Armed robbery crew (3)~n~Code 3~n~SWAT and air unit assigned.
+VP_P0   = ~b~MDT 2/4 - Check~w~~n~No checks run yet.
+VP_P1   = ~b~MDT 2/4 - Check~w~~n~ID valid~n~Plate: clear~n~~g~No warrants~w~
+VP_P2   = ~b~MDT 2/4 - Check~w~~n~Plate: ~r~reported stolen~w~~n~Arrest allowed.
+VP_P3   = ~b~MDT 2/4 - Check~w~~n~~r~Active warrant~w~~n~Arrest allowed.
+VP_P5   = ~b~MDT 2/4 - Check~w~~n~Breath test: ~g~under the limit~w~
+VP_P4   = ~b~MDT 2/4 - Check~w~~n~Breath test: ~r~over the limit~w~~n~Arrest allowed (DUI).
+VP_R0   = ~b~MDT 3/4 - Career~w~~n~Rank: Officer~n~Next rank at 5 arrests.
+VP_R1   = ~b~MDT 3/4 - Career~w~~n~Rank: Senior Officer~n~Next rank at 15 arrests.
+VP_R2   = ~b~MDT 3/4 - Career~w~~n~Rank: Sergeant~n~Next rank at 30 arrests.
+VP_R3   = ~b~MDT 3/4 - Career~w~~n~Rank: Lieutenant~n~Next rank at 50 arrests.
+VP_R4   = ~b~MDT 3/4 - Career~w~~n~Rank: Captain
 VP_MSA  = Career arrests: ~1~
+VP_RECH = ~b~MDT 4/4 - Records~w~ (this shift)~n~Last checks, oldest to newest:~n~1 Clear  2 Stolen  3 Warrant~n~4 DUI  5 Sober  6 Contraband
+VP_REC  = Checks ~1~  Warrants ~1~  Stolen ~1~  DUI ~1~  Contraband ~1~~n~Last checks: ~1~
 
 # --- radio (Up/Down to pick, Cross to send, Circle to close) ---
 VP_RD0  = ~b~Radio~w~~n~~y~> 10-8 In service~w~~n~  Backup~n~  EMS~n~  Clear call~n~  New cruiser~n~  Spike strip~n~  Roadblock~n~  10-42 End shift

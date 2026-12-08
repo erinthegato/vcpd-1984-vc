@@ -123,5 +123,24 @@ class AudioTests(unittest.TestCase):
             self.assertIn("2 file(s)", out.getvalue())
 
 
+
+class ScmSizeTests(unittest.TestCase):
+    def test_scm_sizes(self):
+        import struct
+        # variables segment, models segment, mission segment with 2 missions
+        seg1 = b"\x02\x00\x01" + struct.pack("<i", 16) + b"\0" * 9
+        seg2 = b"\x02\x00\x01" + struct.pack("<i", 32) + b"\0" * 9
+        main_size = 32 + 28 + 100
+        seg3 = (b"\x02\x00\x01" + struct.pack("<i", 32 + 28) + b"\0"
+                + struct.pack("<iihh", main_size, 300, 2, 0) + struct.pack("<ii", main_size, main_size + 300))
+        data = seg1 + seg2 + seg3 + b"\0" * 100 + b"\0" * 300 + b"\0" * 250
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "main.scm"
+            p.write_bytes(data)
+            info = mk.scm_layout(p)
+            self.assertEqual((info["main_size"], info["largest"], info["count"], info["sizes"]),
+                             (main_size, 300, 2, [300, 250]))
+            self.assertEqual(mk.main(["scm-sizes", str(p)]), 0)
+
 if __name__ == "__main__":
     unittest.main()

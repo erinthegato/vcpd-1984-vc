@@ -1,0 +1,2811 @@
+//-------------Mission VCPD---------------
+// =====================================================================
+//  VCPD 1984 - THE SHIFT (a mission of its own)
+//  The installer adds this file after the game's last mission, so it
+//  doesn't use MAIN space. The off-duty loop in vcpd1984_vc.txt starts
+//  it with L + Up. Like every mission:
+//   - only one mission runs at a time ($ONMISSION = 1 the whole shift)
+//   - if you die or get busted, the game jumps back to just after
+//     "gosub @VP_SHIFT" and the clean-up below runs
+//   - mission_has_finished at the end lets the game start missions again
+//  Everything here jumps only to labels in this file.
+// =====================================================================
+:VP_MISSION
+script_name 'VCPDSH'
+$ONMISSION = 1
+gosub @VP_SHIFT
+// shift over (10-42, or wasted/busted): tidy up and score the court cases.
+// No waits from here to the end, so nothing can interrupt it.
+gosub @VP_OFFDUTY
+$VP_REPORT = 1            // the off-duty loop shows the reports
+$ONMISSION = 0
+mission_has_finished
+terminate_this_script
+
+// ---------------------------------------------------------------------
+//  SHIFT START: cruiser, partner, loadout
+// ---------------------------------------------------------------------
+:VP_SHIFT
+$VP_CALL = 0
+$VP_UACTIVE = 0
+$VP_SUSOK = 0
+$VP_SCAROK = 0
+$VP_BLIPOK = 0
+$VP_PFOLLOW = 0
+$VP_PLATE = 0
+$VP_ENDSHIFT = 0
+$VP_ARRESTS = 0
+$VP_TICKETS = 0
+$VP_BOOKS = 0
+$VP_FELONY = 0
+$VP_PAY = 0
+$VP_SIREN = 0
+$VP_CBLIPOK = 0
+$VP_PRISOK = 0
+$VP_VICOK = 0
+$VP_CREWOK = 0
+$VP_HELIOK = 0
+$VP_RBOK = 0
+$VP_OCAROK = 0
+// records (MDT page 4) and court cases for this shift
+$VP_RCHK = 0
+$VP_RWAR = 0
+$VP_RSTO = 0
+$VP_RDUI = 0
+$VP_RCON = 0
+$VP_RLAST = 0
+$VP_CSTRONG = 0
+$VP_CWEAK = 0
+$VP_CONV = 0
+$VP_DISM = 0
+$VP_CPAY = 0
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_1
+print_with_number_now 'VP_DBG' 1 2000 1
+wait 600
+:VP_DBG_1
+set_police_ignore_player $PLAYER_CHAR 1
+alter_wanted_level $PLAYER_CHAR 0
+set_max_wanted_level 0
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_2
+print_with_number_now 'VP_DBG' 2 2000 1
+wait 600
+:VP_DBG_2
+
+request_model #POLICE
+request_model #COP
+request_model #COLT45
+request_model #NITESTICK
+load_all_models_now
+:VP_LOAD1
+wait 0
+if and
+  has_model_loaded #POLICE
+  has_model_loaded #COP
+  has_model_loaded #COLT45
+  has_model_loaded #NITESTICK
+jf @VP_LOAD1
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_3
+print_with_number_now 'VP_DBG' 3 2000 1
+wait 600
+:VP_DBG_3
+
+$VP_X, $VP_Y, $VP_Z = get_offset_from_char_in_world_coords $VP_ME 0.0 6.0 0.0
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_4
+print_with_number_now 'VP_DBG' 4 2000 1
+wait 600
+:VP_DBG_4
+$VP_X, $VP_Y, $VP_Z = get_closest_car_node $VP_X $VP_Y $VP_Z
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_5
+print_with_number_now 'VP_DBG' 5 2000 1
+wait 600
+:VP_DBG_5
+$VP_CAR = create_car #POLICE $VP_X $VP_Y $VP_Z
+$VP_CAROK = 1
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_6
+print_with_number_now 'VP_DBG' 6 2000 1
+wait 600
+:VP_DBG_6
+$VP_PARTNER = create_char_as_passenger $VP_CAR 6 #COP 0
+$VP_PARTNEROK = 1
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_7
+print_with_number_now 'VP_DBG' 7 2000 1
+wait 600
+:VP_DBG_7
+give_weapon_to_char $VP_ME 4 1
+give_weapon_to_char $VP_ME 17 120
+give_weapon_to_char $VP_PARTNER 17 200
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_8
+print_with_number_now 'VP_DBG' 8 2000 1
+wait 600
+:VP_DBG_8
+mark_model_as_no_longer_needed #POLICE
+mark_model_as_no_longer_needed #COP
+mark_model_as_no_longer_needed #COLT45
+mark_model_as_no_longer_needed #NITESTICK
+
+print_now 'VP_ON' 6000 1
+$VP_NOW = get_game_timer
+$VP_NEXTCALL = $VP_NOW
+$VP_NEXTCALL += $VP_FIRSTCALL
+if
+  $VP_DEBUG == 1
+jf @VP_DBG_9
+print_with_number_now 'VP_DBG' 9 2000 1
+wait 600
+:VP_DBG_9
+$VP_DBGLOOP = 1
+
+// ---------------------------------------------------------------------
+//  PATROL LOOP
+// ---------------------------------------------------------------------
+:VP_PATROL
+wait 0
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_SHIFT_END
+$VP_ME = get_player_char $PLAYER_CHAR
+if
+  $VP_ENDSHIFT == 1
+jf @VP_PATROL_2
+jump @VP_SHIFT_END
+
+:VP_PATROL_2
+$VP_NOW = get_game_timer
+if
+  $VP_DBGLOOP == 1
+jf @VP_DBG_L1
+gosub @VP_DBGSTEP10
+:VP_DBG_L1
+gosub @VP_PARTNER_TICK
+if
+  $VP_DBGLOOP == 1
+jf @VP_DBG_L2
+gosub @VP_DBGSTEP11
+:VP_DBG_L2
+gosub @VP_UNIT_TICK
+gosub @VP_PRISON_TICK
+gosub @VP_CAR_TICK
+if
+  $VP_DBGLOOP == 1
+jf @VP_DBG_L3
+gosub @VP_DBGSTEP12
+$VP_DBGLOOP = 0
+:VP_DBG_L3
+
+// MDT: L + Up inside the cruiser
+if and
+  $VP_CAROK == 1
+  is_button_pressed 0 4
+  is_button_pressed 0 8
+jf @VP_PATROL_2B
+if
+  is_char_in_car $VP_ME $VP_CAR
+jf @VP_PATROL_2B
+gosub @VP_MDT
+
+:VP_PATROL_2B
+// Siren and lights: L + Square inside your cruiser
+if and
+  $VP_CAROK == 1
+  is_button_pressed 0 4
+  is_button_pressed 0 14
+jf @VP_PATROL_2C
+if
+  is_char_in_car $VP_ME $VP_CAR
+jf @VP_PATROL_2C
+gosub @VP_WAITRELEASE
+gosub @VP_SIRENTOGGLE
+
+:VP_PATROL_2C
+// Mark your station: L + Left on foot, standing at the station door
+if and
+  is_button_pressed 0 4
+  is_button_pressed 0 10
+  not is_char_in_any_car $VP_ME
+jf @VP_PATROL_2D
+gosub @VP_WAITRELEASE
+$VP_STX, $VP_STY, $VP_STZ = get_char_coordinates $VP_ME
+$VP_STSET = 1
+print_now 'VP_STM' 5000 1
+
+:VP_PATROL_2D
+// Self-initiated stop: L + Cross (car ahead from your cruiser, or a person on foot)
+if and
+  is_button_pressed 0 4
+  is_button_pressed 0 16
+jf @VP_PATROL_3
+gosub @VP_WAITRELEASE
+if and
+  $VP_CALL == 0
+  $VP_PRISOK == 0
+jf @VP_P2D_BUSY
+if
+  is_char_in_any_car $VP_ME
+jf @VP_P2D_FOOT
+if
+  $VP_CAROK == 1
+jf @VP_PATROL_3
+if
+  is_char_in_car $VP_ME $VP_CAR
+jf @VP_PATROL_3
+gosub @VP_SELFSTOP
+jump @VP_PATROL_3
+:VP_P2D_FOOT
+gosub @VP_FIELDSTOP
+jump @VP_PATROL_3
+:VP_P2D_BUSY
+print_now 'VP_BSYC' 3000 1
+
+:VP_PATROL_3
+// Radio: L + Down anywhere
+if and
+  is_button_pressed 0 4
+  is_button_pressed 0 9
+jf @VP_PATROL_4
+gosub @VP_RADIO
+
+:VP_PATROL_4
+// Cruiser wrecked
+if
+  $VP_CAROK == 1
+jf @VP_PATROL_5
+if
+  is_car_dead $VP_CAR
+jf @VP_PATROL_5
+print_now 'VP_CWR' 5000 1
+mark_car_as_no_longer_needed $VP_CAR
+$VP_CAROK = 0
+$VP_SIREN = 0
+
+:VP_PATROL_5
+// New call from dispatch?
+if
+  $VP_CALL == 0
+jf @VP_PATROL_6
+if and
+  $VP_NOW > $VP_NEXTCALL
+  $VP_PRISOK == 0
+jf @VP_PATROL
+gosub @VP_NEWCALL
+jump @VP_PATROL
+
+:VP_PATROL_6
+gosub @VP_CALLTICK
+jump @VP_PATROL
+
+// End of the patrol loop: 10-42 on the radio (or you're down).
+// The 10-42 voice line has to finish before the mission ends, because
+// mission_has_finished stops mission audio.
+:VP_SHIFT_END
+clear_help
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_RET
+$VP_VOICE = 15
+gosub @VP_SAY
+if
+  $VP_VOICEON == 1
+jf @VP_RET
+$VP_SAYN = 0
+:VP_SE_WAIT
+wait 100
+$VP_SAYN += 1
+if
+  $VP_SAYN > 80
+jf @VP_SE_2
+return                    // 8 s is plenty
+:VP_SE_2
+if
+  has_mission_audio_finished 1
+jf @VP_SE_WAIT
+return
+
+// ---------------------------------------------------------------------
+//  PARTNER: rides with you, follows you on foot
+// ---------------------------------------------------------------------
+:VP_PARTNER_TICK
+if
+  $VP_PARTNEROK == 1
+jf @VP_RET
+if
+  is_char_dead $VP_PARTNER
+jf @VP_PARTNER_2
+print_now 'VP_PDN' 5000 1
+mark_char_as_no_longer_needed $VP_PARTNER
+$VP_PARTNEROK = 0
+return
+
+:VP_PARTNER_2
+if
+  $VP_PFOLLOW == 0
+jf @VP_PARTNER_3
+// you got out: partner follows you
+if
+  not is_char_in_any_car $VP_ME
+jf @VP_RET
+set_player_as_leader $VP_PARTNER $PLAYER_CHAR
+$VP_PFOLLOW = 1
+return
+
+:VP_PARTNER_3
+// you got back in the cruiser: partner gets in too
+if
+  $VP_CAROK == 1
+jf @VP_RET
+if
+  is_char_in_car $VP_ME $VP_CAR
+jf @VP_RET
+set_char_obj_enter_car_as_passenger $VP_PARTNER $VP_CAR
+$VP_PFOLLOW = 0
+return
+
+:VP_RET
+return
+
+// ---------------------------------------------------------------------
+//  DISPATCH: create a new call
+//  1 stolen car 30%  |  2 traffic stop 30%  |  3 robbery on foot 25%
+//  4 shots fired 15%
+// ---------------------------------------------------------------------
+:VP_NEWCALL
+// 1 stolen car 14 | 2 traffic 14 | 3 robbery on foot 12 | 4 shots fired 8
+// 5 DUI 13 | 6 domestic 12 | 10 shoplifter 12 | 11 officer needs help 8
+// 7 armed robbery crew 7
+$VP_R = generate_random_int_in_range 0 100
+$VP_CALL = 7
+if
+  $VP_R < 93
+jf @VP_NEWCALL_2
+$VP_CALL = 11
+if
+  $VP_R < 85
+jf @VP_NEWCALL_2
+$VP_CALL = 10
+if
+  $VP_R < 73
+jf @VP_NEWCALL_2
+$VP_CALL = 6
+if
+  $VP_R < 61
+jf @VP_NEWCALL_2
+$VP_CALL = 5
+if
+  $VP_R < 48
+jf @VP_NEWCALL_2
+$VP_CALL = 4
+if
+  $VP_R < 40
+jf @VP_NEWCALL_2
+$VP_CALL = 3
+if
+  $VP_R < 28
+jf @VP_NEWCALL_2
+$VP_CALL = 2
+if
+  $VP_R < 14
+jf @VP_NEWCALL_2
+$VP_CALL = 1
+
+:VP_NEWCALL_2
+gosub @VP_CALLINIT
+if
+  $VP_CALL == 10
+jf @VP_NEWCALL_4
+// shoplifter: matches the description (probable cause), has the goods on them
+$VP_CONTRA = 3
+$VP_PC = 1
+
+:VP_NEWCALL_4
+gosub @VP_PICKSPOT
+request_model #HMYST
+request_model #STALLION
+request_model #COLT45
+load_all_models_now
+:VP_LOAD2
+wait 0
+if and
+  has_model_loaded #HMYST
+  has_model_loaded #STALLION
+  has_model_loaded #COLT45
+jf @VP_LOAD2
+
+if or
+  $VP_CALL == 1
+  $VP_CALL == 2
+  $VP_CALL == 5
+jf @VP_NEWCALL_FOOT
+jump @VP_NEWCALL_CAR
+
+:VP_NEWCALL_FOOT
+// calls 3, 4, 6, 7, 10, 11: suspect on foot
+$VP_SUS = create_char 4 #HMYST $VP_X $VP_Y $VP_Z
+$VP_SUSOK = 1
+$VP_BLIP = add_blip_for_char $VP_SUS
+$VP_BLIPOK = 1
+if or
+  $VP_CALL == 4
+  $VP_CALL == 7
+  $VP_CALL == 11
+jf @VP_NF_2
+give_weapon_to_char $VP_SUS 17 90
+:VP_NF_2
+if
+  $VP_CALL == 11
+jf @VP_NF_2B
+gosub @VP_OFFSPAWN
+jump @VP_NEWCALL_5
+:VP_NF_2B
+if
+  $VP_CALL == 6
+jf @VP_NF_3
+// domestic: the suspect is attacking a second person
+$VP_X2 = $VP_X
+$VP_X2 += 1.5
+$VP_VIC = create_char 4 #HMYST $VP_X2 $VP_Y $VP_Z
+$VP_VICOK = 1
+set_char_obj_kill_char_any_means $VP_SUS $VP_VIC
+jump @VP_NEWCALL_5
+:VP_NF_3
+if
+  $VP_CALL == 7
+jf @VP_NEWCALL_5
+gosub @VP_CREWSPAWN
+jump @VP_NEWCALL_5
+
+:VP_NEWCALL_CAR
+// calls 1 and 2: suspect driving
+$VP_SCAR = create_car #STALLION $VP_X $VP_Y $VP_Z
+$VP_SCAROK = 1
+$VP_SUS = create_char_inside_car $VP_SCAR 4 #HMYST
+$VP_SUSOK = 1
+set_car_mission $VP_SCAR 1
+car_wander_randomly $VP_SCAR
+set_car_cruise_speed $VP_SCAR 14.0
+$VP_BLIP = add_blip_for_car $VP_SCAR
+$VP_BLIPOK = 1
+if
+  $VP_CALL == 5
+jf @VP_NEWCALL_5
+// DUI: drives too fast and pushes through traffic
+set_car_driving_style $VP_SCAR 3
+set_car_cruise_speed $VP_SCAR 20.0
+
+:VP_NEWCALL_5
+mark_model_as_no_longer_needed #HMYST
+mark_model_as_no_longer_needed #STALLION
+mark_model_as_no_longer_needed #COLT45
+if
+  $VP_CALL == 1
+jf @VP_NEWCALL_6
+print_now 'VP_C1' 6000 1
+$VP_VOICE = 1
+gosub @VP_SAY
+return
+:VP_NEWCALL_6
+if
+  $VP_CALL == 2
+jf @VP_NEWCALL_7
+print_now 'VP_C2' 6000 1
+$VP_VOICE = 2
+gosub @VP_SAY
+return
+:VP_NEWCALL_7
+if
+  $VP_CALL == 3
+jf @VP_NEWCALL_8
+print_now 'VP_C3' 6000 1
+$VP_VOICE = 3
+gosub @VP_SAY
+return
+:VP_NEWCALL_8
+if
+  $VP_CALL == 4
+jf @VP_NEWCALL_9
+print_now 'VP_C4' 6000 1
+$VP_VOICE = 4
+gosub @VP_SAY
+return
+:VP_NEWCALL_9
+if
+  $VP_CALL == 5
+jf @VP_NEWCALL_10
+print_now 'VP_C5' 6000 1
+$VP_VOICE = 5
+gosub @VP_SAY
+return
+:VP_NEWCALL_10
+if
+  $VP_CALL == 6
+jf @VP_NEWCALL_11
+print_now 'VP_C6' 6000 1
+$VP_VOICE = 6
+gosub @VP_SAY
+return
+:VP_NEWCALL_11
+if
+  $VP_CALL == 10
+jf @VP_NEWCALL_12
+print_now 'VP_C10' 6000 1
+$VP_VOICE = 16
+gosub @VP_SAY
+return
+:VP_NEWCALL_12
+if
+  $VP_CALL == 11
+jf @VP_NEWCALL_13
+print_now 'VP_C11' 6000 1
+$VP_VOICE = 17
+gosub @VP_SAY
+return
+:VP_NEWCALL_13
+print_now 'VP_C7' 6000 1
+$VP_VOICE = 7
+gosub @VP_SAY
+return
+
+// Armed robbery crew: two more armed suspects, SWAT van and police helicopter
+:VP_CREWSPAWN
+$VP_CX = $VP_X
+$VP_CY = $VP_Y
+$VP_CZ = $VP_Z
+$VP_X2 = $VP_X
+$VP_X2 += 2.0
+$VP_SUS2 = create_char 4 #HMYST $VP_X2 $VP_Y $VP_Z
+$VP_Y2 = $VP_Y
+$VP_Y2 += 2.0
+$VP_SUS3 = create_char 4 #HMYST $VP_X $VP_Y2 $VP_Z
+give_weapon_to_char $VP_SUS2 17 90
+give_weapon_to_char $VP_SUS3 17 90
+$VP_CREWOK = 1
+// SWAT van (uses the support-unit slot if it's free)
+if
+  $VP_UACTIVE == 0
+jf @VP_CS_HELI
+$VP_UMODEL = #ENFORCER
+$VP_UPEDM = #SWAT
+$VP_UPT = 6
+gosub @VP_UNIT
+:VP_CS_HELI
+request_model #POLMAV
+request_model #COP
+load_all_models_now
+:VP_LOAD4
+wait 0
+if and
+  has_model_loaded #POLMAV
+  has_model_loaded #COP
+jf @VP_LOAD4
+$VP_X2, $VP_Y2, $VP_Z2 = get_offset_from_char_in_world_coords $VP_ME 0.0 -40.0 0.0
+$VP_X2, $VP_Y2, $VP_Z2 = get_closest_car_node $VP_X2 $VP_Y2 $VP_Z2
+$VP_HELI = create_car #POLMAV $VP_X2 $VP_Y2 $VP_Z2
+$VP_HPIL = create_char_inside_car $VP_HELI 6 #COP
+$VP_HELIOK = 1
+$VP_Z2 = $VP_CZ
+$VP_Z2 += 30.0
+heli_goto_coords $VP_HELI $VP_CX $VP_CY $VP_Z2 30
+mark_model_as_no_longer_needed #POLMAV
+mark_model_as_no_longer_needed #COP
+return
+
+// Officer needs assistance: a patrol car with its lights on and an officer
+// fighting the armed suspect ($VP_VIC is the officer here)
+:VP_OFFSPAWN
+request_model #POLICE
+request_model #COP
+load_all_models_now
+:VP_LOAD7
+wait 0
+if and
+  has_model_loaded #POLICE
+  has_model_loaded #COP
+jf @VP_LOAD7
+$VP_X2, $VP_Y2, $VP_Z2 = get_closest_car_node $VP_X $VP_Y $VP_Z
+$VP_OCAR = create_car #POLICE $VP_X2 $VP_Y2 $VP_Z2
+$VP_OCAROK = 1
+car_set_idle $VP_OCAR
+switch_car_siren $VP_OCAR 1
+$VP_X2 = $VP_X
+$VP_X2 += 4.0
+$VP_VIC = create_char 6 #COP $VP_X2 $VP_Y $VP_Z
+$VP_VICOK = 1
+give_weapon_to_char $VP_VIC 17 60
+set_char_obj_kill_char_any_means $VP_SUS $VP_VIC
+set_char_obj_kill_char_any_means $VP_VIC $VP_SUS
+mark_model_as_no_longer_needed #POLICE
+mark_model_as_no_longer_needed #COP
+return
+
+// Reset per-call state and roll what this person is hiding
+:VP_CALLINIT
+$VP_STAGE = 0
+$VP_STOPT = 0
+$VP_MENU = 0
+$VP_PLATE = 0
+$VP_SPOOK = 0
+$VP_LHINT = 0
+$VP_TYRES = 0
+$VP_SPIKE = 0
+$VP_STUCKOK = 0
+$VP_SEARCHED = 0
+$VP_CHKD = 0
+$VP_BRTD = 0
+$VP_PC = 0
+$VP_PUNITS = 0
+$VP_RB = 0
+$VP_CALLT = $VP_NOW
+$VP_R = generate_random_int_in_range 0 100
+$VP_WARRANT = 0
+if
+  $VP_R < $VP_WARRANTP
+jf @VP_CI_2
+$VP_WARRANT = 1
+:VP_CI_2
+// stolen: call 1 always, self-initiated stop 5%
+$VP_STOLEN = 0
+if
+  $VP_CALL == 1
+jf @VP_CI_3
+$VP_STOLEN = 1
+:VP_CI_3
+if
+  $VP_CALL == 8
+jf @VP_CI_4
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < 5
+jf @VP_CI_4
+$VP_STOLEN = 1
+:VP_CI_4
+// drunk: DUI call $VP_DRUNKP %, own stops 8%
+$VP_DRUNK = 0
+$VP_TH = 0
+if
+  $VP_CALL == 5
+jf @VP_CI_5
+$VP_TH = $VP_DRUNKP
+:VP_CI_5
+if or
+  $VP_CALL == 8
+  $VP_CALL == 9
+jf @VP_CI_6
+$VP_TH = 8
+:VP_CI_6
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_TH
+jf @VP_CI_7
+$VP_DRUNK = 1
+:VP_CI_7
+// contraband: 1 = drugs, 2 = weapon
+$VP_CONTRA = 0
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_DRUGP
+jf @VP_CI_8
+$VP_CONTRA = 1
+return
+:VP_CI_8
+$VP_TH = $VP_DRUGP
+$VP_TH += $VP_GUNP
+if
+  $VP_R < $VP_TH
+jf @VP_RET
+$VP_CONTRA = 2
+return
+
+// Self-initiated stop: the car ~12 m ahead of your cruiser
+:VP_SELFSTOP
+$VP_X, $VP_Y, $VP_Z = get_offset_from_char_in_world_coords $VP_ME 0.0 12.0 0.0
+$VP_X2 = $VP_X
+$VP_X2 -= 7.0
+$VP_Y2 = $VP_Y
+$VP_Y2 -= 7.0
+$VP_X3 = $VP_X
+$VP_X3 += 7.0
+$VP_Y3 = $VP_Y
+$VP_Y3 += 7.0
+$VP_TCAR = get_random_car_of_type_in_area $VP_X2 $VP_Y2 $VP_X3 $VP_Y3 -1
+if
+  $VP_TCAR == -1
+jf @VP_SS_2
+print_now 'VP_NOCR' 3000 1
+return
+:VP_SS_2
+if
+  $VP_TCAR == $VP_CAR
+jf @VP_SS_3
+print_now 'VP_NOCR' 3000 1
+return
+:VP_SS_3
+$VP_TDRV = get_driver_of_car $VP_TCAR
+if
+  $VP_TDRV == -1
+jf @VP_SS_4
+mark_car_as_no_longer_needed $VP_TCAR
+print_now 'VP_NODR' 3000 1
+return
+:VP_SS_4
+$VP_SCAR = $VP_TCAR
+$VP_SCAROK = 1
+$VP_SUS = $VP_TDRV
+$VP_SUSOK = 1
+$VP_CALL = 8
+gosub @VP_CALLINIT
+$VP_BLIP = add_blip_for_car $VP_SCAR
+$VP_BLIPOK = 1
+print_now 'VP_C8' 5000 1
+return
+
+// Field contact: a local is brought in just ahead of you and stopped
+// (VC scripts can't pick the pedestrian you're looking at)
+:VP_FIELDSTOP
+$VP_X, $VP_Y, $VP_Z = get_offset_from_char_in_world_coords $VP_ME 0.0 7.0 0.0
+$VP_X, $VP_Y, $VP_Z = get_closest_char_node $VP_X $VP_Y $VP_Z
+$VP_SUS = create_random_char $VP_X $VP_Y $VP_Z
+$VP_SUSOK = 1
+$VP_CALL = 9
+gosub @VP_CALLINIT
+$VP_STAGE = 1
+$VP_BLIP = add_blip_for_char $VP_SUS
+$VP_BLIPOK = 1
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_PEDFLEEP
+jf @VP_FS_2
+set_char_obj_flee_on_foot_till_safe $VP_SUS
+print_now 'VP_RUN' 4000 1
+$VP_STAGE = 4
+return
+:VP_FS_2
+set_char_obj_wait_on_foot $VP_SUS
+print_now 'VP_C9' 5000 1
+return
+
+// Random road point 120-260 m away (front/back, left/right)
+:VP_PICKSPOT
+$VP_DX = generate_random_float_in_range 120.0 260.0
+$VP_DY = generate_random_float_in_range 0.0 120.0
+$VP_R = generate_random_int_in_range 0 2
+if
+  $VP_R == 1
+jf @VP_PICKSPOT_2
+$VP_DX *= -1.0
+:VP_PICKSPOT_2
+$VP_R = generate_random_int_in_range 0 2
+if
+  $VP_R == 1
+jf @VP_PICKSPOT_3
+$VP_DY *= -1.0
+:VP_PICKSPOT_3
+$VP_X, $VP_Y, $VP_Z = get_offset_from_char_in_world_coords $VP_ME $VP_DX $VP_DY 0.0
+$VP_X, $VP_Y, $VP_Z = get_closest_car_node $VP_X $VP_Y $VP_Z
+return
+
+// ---------------------------------------------------------------------
+//  ACTIVE CALL: runs every frame while a call is open
+//  Stages: 0 en route, 1 pulled over, 2 complying, 3 vehicle pursuit,
+//          4 foot pursuit, 5 armed and shooting
+// ---------------------------------------------------------------------
+:VP_CALLTICK
+if
+  $VP_CALL == 7
+jf @VP_CT_A
+gosub @VP_CREWTICK
+return
+:VP_CT_A
+if
+  is_char_dead $VP_SUS
+jf @VP_TICK_2
+gosub @VP_SUSDOWN
+return
+
+:VP_TICK_2
+$VP_X2, $VP_Y2, $VP_Z2 = get_char_coordinates $VP_SUS
+$VP_X, $VP_Y, $VP_Z = get_char_coordinates $VP_ME
+$VP_DIST = get_distance_between_coords_3d $VP_X $VP_Y $VP_Z $VP_X2 $VP_Y2 $VP_Z2
+
+// suspect got away
+if
+  $VP_DIST > 350.0
+jf @VP_TICK_3
+print_now 'VP_LOST' 5000 1
+gosub @VP_ENDCALL
+return
+
+:VP_TICK_3
+// nobody responded within 6 minutes
+if
+  $VP_STAGE == 0
+jf @VP_TICK_4
+$VP_R = $VP_NOW
+$VP_R -= $VP_CALLT
+if
+  $VP_R > 360000
+jf @VP_TICK_4
+print_now 'VP_TOUT' 5000 1
+gosub @VP_ENDCALL
+return
+
+:VP_TICK_4
+// shared stages first
+if
+  $VP_STAGE == 3
+jf @VP_TICK_5
+gosub @VP_PURSUIT
+return
+:VP_TICK_5
+if
+  $VP_STAGE == 2
+jf @VP_TICK_6
+gosub @VP_TRYARREST
+return
+:VP_TICK_6
+if
+  $VP_STAGE == 4
+jf @VP_TICK_7
+gosub @VP_TRYARREST
+return
+:VP_TICK_7
+if
+  $VP_STAGE == 1
+jf @VP_TICK_8
+gosub @VP_STOPMENU
+return
+
+:VP_TICK_8
+// stage 0 (en route): what happens when you arrive depends on the call
+if
+  $VP_CALL == 1
+jf @VP_TICK_9
+// stolen car: driver runs when you get close
+if
+  $VP_DIST < 40.0
+jf @VP_RET
+gosub @VP_STARTPURSUIT
+return
+
+:VP_TICK_9
+if or
+  $VP_CALL == 2
+  $VP_CALL == 5
+  $VP_CALL == 8
+jf @VP_TICK_10
+gosub @VP_TRAFFICSTOP
+return
+
+:VP_TICK_10
+if
+  $VP_CALL == 3
+jf @VP_TICK_11
+// robbery: suspect runs at 30 m, or at 60 m if your siren is on
+if
+  $VP_DIST < 30.0
+jf @VP_ROB_2
+jump @VP_ROB_RUN
+:VP_ROB_2
+if and
+  $VP_SIREN == 1
+  $VP_DIST < 60.0
+jf @VP_RET
+:VP_ROB_RUN
+set_char_obj_flee_on_foot_till_safe $VP_SUS
+print_now 'VP_RUN' 4000 1
+$VP_STAGE = 4
+return
+
+:VP_TICK_11
+if
+  $VP_CALL == 10
+jf @VP_TICK_11A
+// shoplifter: at 25 m they either run ($VP_PEDFLEEP x3 %) or wait for you
+if
+  $VP_DIST < 25.0
+jf @VP_RET
+$VP_TH = $VP_PEDFLEEP
+$VP_TH *= 3
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_TH
+jf @VP_SHOP_STAY
+jump @VP_ROB_RUN
+:VP_SHOP_STAY
+set_char_obj_wait_on_foot $VP_SUS
+print_now 'VP_SHPS' 5000 1
+$VP_STAGE = 1
+return
+
+:VP_TICK_11A
+if
+  $VP_CALL == 6
+jf @VP_TICK_11B
+// domestic: within 20 m the suspect gives up (50%) or runs
+if
+  $VP_DIST < 20.0
+jf @VP_RET
+// gives up 50% of the time, only 30% if you rolled in with the siren on
+$VP_TH = 50
+if
+  $VP_SIREN == 1
+jf @VP_DOM_ROLL
+$VP_TH = 30
+:VP_DOM_ROLL
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_TH
+jf @VP_DOM_RUN
+set_char_obj_wait_on_foot $VP_SUS
+print_now 'VP_DCMP' 5000 1
+$VP_STAGE = 2
+return
+:VP_DOM_RUN
+set_char_obj_flee_on_foot_till_safe $VP_SUS
+print_now 'VP_RUN' 4000 1
+$VP_STAGE = 4
+return
+
+:VP_TICK_11B
+// officer needs assistance: tell the player if the officer went down
+if and
+  $VP_CALL == 11
+  $VP_VICOK == 1
+jf @VP_TICK_11C
+if
+  is_char_dead $VP_VIC
+jf @VP_TICK_11C
+print_now 'VP_ODWN' 5000 1
+mark_char_as_no_longer_needed $VP_VIC
+$VP_VICOK = 0
+:VP_TICK_11C
+// shots fired: suspect opens fire at 45 m
+if
+  $VP_STAGE == 5
+jf @VP_TICK_12
+return
+:VP_TICK_12
+if
+  $VP_DIST < 45.0
+jf @VP_RET
+set_char_obj_kill_player_on_foot $VP_SUS $PLAYER_CHAR
+print_now 'VP_SHOT' 5000 1
+$VP_STAGE = 5
+return
+
+// Traffic stop: stay within 14 m in your cruiser for 3 seconds
+:VP_TRAFFICSTOP
+// lights on from 40-90 m away can spook the driver (one 35% roll per call)
+if and
+  $VP_SIREN == 1
+  $VP_SPOOK == 0
+  $VP_DIST > 40.0
+  $VP_DIST < 90.0
+jf @VP_TS_0
+$VP_SPOOK = 1
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_SPOOKP
+jf @VP_TS_0
+print_now 'VP_SPK' 5000 1
+gosub @VP_STARTPURSUIT
+return
+:VP_TS_0
+if and
+  $VP_CAROK == 1
+  $VP_DIST < 14.0
+jf @VP_TS_RESET
+if
+  is_char_in_car $VP_ME $VP_CAR
+jf @VP_TS_RESET
+// they only pull over for lights and siren
+if
+  $VP_SIREN == 1
+jf @VP_TS_NOLITE
+if
+  $VP_STOPT == 0
+jf @VP_TS_2
+$VP_STOPT = $VP_NOW
+return
+:VP_TS_2
+$VP_R = $VP_NOW
+$VP_R -= $VP_STOPT
+if
+  $VP_R > $VP_STOPTIME
+jf @VP_RET
+// some drivers run instead of stopping ($VP_FLEEP)
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_FLEEP
+jf @VP_TS_3
+gosub @VP_STARTPURSUIT
+return
+:VP_TS_3
+set_car_mission $VP_SCAR 11
+print_now 'VP_PULL' 5000 1
+$VP_STAGE = 1
+return
+:VP_TS_NOLITE
+$VP_STOPT = 0
+if
+  $VP_LHINT == 0
+jf @VP_RET
+$VP_LHINT = 1
+print_now 'VP_LITE' 5000 1
+return
+:VP_TS_RESET
+$VP_STOPT = 0
+return
+
+// Stopped car: walk up to the window (within 4.5 m, on foot)
+:VP_STOPMENU
+if
+  not is_char_in_any_car $VP_ME
+jf @VP_RET
+if
+  $VP_DIST < 4.5
+jf @VP_SM_AWAY
+if
+  $VP_MENU == 0
+jf @VP_SM_OPEN
+$VP_MENU = 1
+print_help 'VP_STOP'
+:VP_SM_OPEN
+if
+  is_button_pressed 0 16
+jf @VP_RET
+clear_help
+gosub @VP_WAITRELEASE
+jump @VP_STOPUI           // VP_STOPUI's return goes straight back to VP_CALLTICK
+:VP_SM_AWAY
+if
+  $VP_MENU == 1
+jf @VP_RET
+clear_help
+$VP_MENU = 0
+return
+
+// Stop menu: Up/Down pick, Cross do it, Circle close. Actions are inline.
+:VP_STOPUI
+$VP_SEL = 0
+:VP_SU_DRAW
+clear_help
+if
+  $VP_SEL == 0
+jf @VP_SU_D1
+print_help 'VP_SU0'
+jump @VP_SU_KEYS
+:VP_SU_D1
+if
+  $VP_SEL == 1
+jf @VP_SU_D2
+print_help 'VP_SU1'
+jump @VP_SU_KEYS
+:VP_SU_D2
+if
+  $VP_SEL == 2
+jf @VP_SU_D3
+print_help 'VP_SU2'
+jump @VP_SU_KEYS
+:VP_SU_D3
+if
+  $VP_SEL == 3
+jf @VP_SU_D4
+print_help 'VP_SU3'
+jump @VP_SU_KEYS
+:VP_SU_D4
+if
+  $VP_SEL == 4
+jf @VP_SU_D5
+print_help 'VP_SU4'
+jump @VP_SU_KEYS
+:VP_SU_D5
+if
+  $VP_SEL == 5
+jf @VP_SU_D6
+print_help 'VP_SU5'
+jump @VP_SU_KEYS
+:VP_SU_D6
+print_help 'VP_SU6'
+
+:VP_SU_KEYS
+wait 0
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_SU_CLOSE
+if
+  is_char_dead $VP_SUS
+jf @VP_SU_K1
+jump @VP_SU_CLOSE
+:VP_SU_K1
+if
+  is_button_pressed 0 9
+jf @VP_SU_K2
+gosub @VP_WAITRELEASE
+$VP_SEL += 1
+if
+  $VP_SEL > 6
+jf @VP_SU_DRAW
+$VP_SEL = 0
+jump @VP_SU_DRAW
+:VP_SU_K2
+if
+  is_button_pressed 0 8
+jf @VP_SU_K3
+gosub @VP_WAITRELEASE
+$VP_SEL -= 1
+if
+  $VP_SEL < 0
+jf @VP_SU_DRAW
+$VP_SEL = 6
+jump @VP_SU_DRAW
+:VP_SU_K3
+if
+  is_button_pressed 0 17
+jf @VP_SU_K4
+:VP_SU_CLOSE
+clear_help
+gosub @VP_WAITRELEASE
+$VP_MENU = 0
+return
+:VP_SU_K4
+if
+  is_button_pressed 0 16
+jf @VP_SU_KEYS
+clear_help
+gosub @VP_WAITRELEASE
+
+// 0: check ID and plate
+if
+  $VP_SEL == 0
+jf @VP_SU_A1
+gosub @VP_RUNCHECK
+jump @VP_SU_RESULT
+:VP_SU_A1
+// 1: breath test
+if
+  $VP_SEL == 1
+jf @VP_SU_A2
+$VP_PLATE = 5
+if
+  $VP_DRUNK == 1
+jf @VP_SU_BT2
+$VP_PLATE = 4
+:VP_SU_BT2
+if
+  $VP_BRTD == 0
+jf @VP_SU_BT3
+// first test this stop: goes on the records (MDT page 4)
+$VP_BRTD = 1
+$VP_RCODE = $VP_PLATE
+gosub @VP_RECPUSH
+if
+  $VP_DRUNK == 1
+jf @VP_SU_BT3
+$VP_RDUI += 1
+:VP_SU_BT3
+if
+  $VP_DRUNK == 1
+jf @VP_SU_SOBER
+print_help 'VP_P4'
+jump @VP_SU_RESULT
+:VP_SU_SOBER
+print_help 'VP_P5'
+jump @VP_SU_RESULT
+:VP_SU_A2
+// 2: question them - nervous answers are probable cause
+if
+  $VP_SEL == 2
+jf @VP_SU_A3
+if or
+  $VP_WARRANT == 1
+  $VP_CONTRA > 0
+jf @VP_SU_CALM
+$VP_PC = 1
+print_help 'VP_Q2'
+jump @VP_SU_RESULT
+:VP_SU_CALM
+print_help 'VP_Q1'
+jump @VP_SU_RESULT
+:VP_SU_A3
+// 3: search - needs probable cause or consent
+if
+  $VP_SEL == 3
+jf @VP_SU_A4
+if or
+  $VP_WARRANT == 1
+  $VP_STOLEN == 1
+  $VP_DRUNK == 1
+  $VP_PC == 1
+jf @VP_SU_ASK
+jump @VP_SU_SEARCH
+:VP_SU_ASK
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_CONSENTP
+jf @VP_SU_REFUSE
+:VP_SU_SEARCH
+if and
+  $VP_SEARCHED == 0
+  $VP_CONTRA > 0
+jf @VP_SU_S_SHOW
+// first search this stop found something: goes on the records
+$VP_RCON += 1
+$VP_RCODE = 6
+gosub @VP_RECPUSH
+:VP_SU_S_SHOW
+$VP_SEARCHED = 1
+if
+  $VP_CONTRA == 1
+jf @VP_SU_S2
+print_help 'VP_S1'
+jump @VP_SU_RESULT
+:VP_SU_S2
+if
+  $VP_CONTRA == 2
+jf @VP_SU_S3
+print_help 'VP_S2'
+jump @VP_SU_RESULT
+:VP_SU_S3
+if
+  $VP_CONTRA == 3
+jf @VP_SU_S0
+print_help 'VP_S3'
+jump @VP_SU_RESULT
+:VP_SU_S0
+print_help 'VP_S0'
+jump @VP_SU_RESULT
+:VP_SU_REFUSE
+print_help 'VP_SREF'
+jump @VP_SU_RESULT
+:VP_SU_A4
+// 4: ticket (pick the offence) and let them go
+if
+  $VP_SEL == 4
+jf @VP_SU_A5
+gosub @VP_TICKET
+if
+  $VP_FINE > 0
+jf @VP_SU_DRAW            // Circle in the ticket list: back to the stop menu
+$VP_TICKETS += 1
+// your pay = $VP_TIXSHARE % of the fine
+$VP_R = $VP_FINE
+$VP_R *= $VP_TIXSHARE
+$VP_R /= 100
+add_score $PLAYER_CHAR $VP_R
+$VP_PAY += $VP_R
+print_with_2_numbers_now 'VP_TIX' $VP_FINE $VP_R 5000 1
+jump @VP_SU_LETGO
+:VP_SU_A5
+// 5: arrest - needs a warrant, stolen car, DUI or found contraband
+if
+  $VP_SEL == 5
+jf @VP_SU_A6
+if or
+  $VP_WARRANT == 1
+  $VP_STOLEN == 1
+  $VP_DRUNK == 1
+jf @VP_SU_A5B
+jump @VP_SU_ARREST
+:VP_SU_A5B
+if and
+  $VP_SEARCHED == 1
+  $VP_CONTRA > 0
+jf @VP_SU_NOPC
+:VP_SU_ARREST
+if
+  $VP_SCAROK == 1
+jf @VP_SU_A5C
+set_char_obj_leave_car $VP_SUS $VP_SCAR
+wait 1500
+:VP_SU_A5C
+gosub @VP_ARREST
+return
+:VP_SU_NOPC
+print_help 'VP_NOPC'
+jump @VP_SU_RESULT
+:VP_SU_A6
+// 6: release with a warning
+print_now 'VP_WARN' 4000 1
+:VP_SU_LETGO
+if
+  $VP_SCAROK == 1
+jf @VP_SU_LG2
+set_car_mission $VP_SCAR 1
+car_wander_randomly $VP_SCAR
+set_car_cruise_speed $VP_SCAR 14.0
+:VP_SU_LG2
+gosub @VP_ENDCALL
+return
+
+// Show a result box until Cross or Circle, then back to the menu
+:VP_SU_RESULT
+wait 0
+if or
+  is_button_pressed 0 16
+  is_button_pressed 0 17
+jf @VP_SU_RESULT
+gosub @VP_WAITRELEASE
+jump @VP_SU_DRAW
+
+// Check result goes to the MDT too (page 2), and the first check of
+// each stop goes on the records (page 4)
+:VP_RUNCHECK
+$VP_PLATE = 1
+if
+  $VP_STOLEN == 1
+jf @VP_RC_2
+$VP_PLATE = 2
+:VP_RC_2
+if
+  $VP_WARRANT == 1
+jf @VP_RC_3
+$VP_PLATE = 3
+:VP_RC_3
+if
+  $VP_CHKD == 0
+jf @VP_RC_SHOW
+$VP_CHKD = 1
+$VP_RCHK += 1
+$VP_RCODE = $VP_PLATE
+gosub @VP_RECPUSH
+if
+  $VP_STOLEN == 1
+jf @VP_RC_3B
+$VP_RSTO += 1
+:VP_RC_3B
+if
+  $VP_WARRANT == 1
+jf @VP_RC_SHOW
+$VP_RWAR += 1
+:VP_RC_SHOW
+clear_help
+if
+  $VP_PLATE == 1
+jf @VP_RC_4
+print_help 'VP_P1'
+return
+:VP_RC_4
+if
+  $VP_PLATE == 2
+jf @VP_RC_5
+print_help 'VP_P2'
+return
+:VP_RC_5
+print_help 'VP_P3'
+return
+
+// Records: add result code $VP_RCODE to the last-3 list $VP_RLAST.
+// It's one number read left to right, oldest to newest: 135 = Clear,
+// then Warrant, then Sober. Codes: 1 Clear  2 Stolen  3 Warrant
+// 4 Over the limit (DUI)  5 Sober  6 Contraband found
+:VP_RECPUSH
+$VP_R2 = $VP_RLAST
+$VP_R2 /= 100
+$VP_R2 *= 100
+$VP_RLAST -= $VP_R2       // keep the newest 2 digits
+$VP_RLAST *= 10
+$VP_RLAST += $VP_RCODE
+return
+
+// Ticket: pick the offence. Drivers: speeding, reckless driving, red
+// light, no insurance. On foot: jaywalking, disturbing the peace.
+// Sets $VP_FINE (0 = cancelled with Circle).
+:VP_TICKET
+$VP_FINE = 0
+$VP_TSEL = 0
+$VP_TBASE = 0
+$VP_TMAX = 3
+if
+  $VP_SCAROK == 0
+jf @VP_TK_DRAW
+$VP_TBASE = 4
+$VP_TMAX = 1
+:VP_TK_DRAW
+clear_help
+$VP_R2 = $VP_TSEL
+$VP_R2 += $VP_TBASE
+if
+  $VP_R2 == 0
+jf @VP_TK_D1
+print_help 'VP_TK0'
+jump @VP_TK_KEYS
+:VP_TK_D1
+if
+  $VP_R2 == 1
+jf @VP_TK_D2
+print_help 'VP_TK1'
+jump @VP_TK_KEYS
+:VP_TK_D2
+if
+  $VP_R2 == 2
+jf @VP_TK_D3
+print_help 'VP_TK2'
+jump @VP_TK_KEYS
+:VP_TK_D3
+if
+  $VP_R2 == 3
+jf @VP_TK_D4
+print_help 'VP_TK3'
+jump @VP_TK_KEYS
+:VP_TK_D4
+if
+  $VP_R2 == 4
+jf @VP_TK_D5
+print_help 'VP_TK4'
+jump @VP_TK_KEYS
+:VP_TK_D5
+print_help 'VP_TK5'
+:VP_TK_KEYS
+wait 0
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_TK_CLOSE
+if
+  is_button_pressed 0 9
+jf @VP_TK_K2
+gosub @VP_WAITRELEASE
+$VP_TSEL += 1
+if
+  $VP_TSEL > $VP_TMAX
+jf @VP_TK_DRAW
+$VP_TSEL = 0
+jump @VP_TK_DRAW
+:VP_TK_K2
+if
+  is_button_pressed 0 8
+jf @VP_TK_K3
+gosub @VP_WAITRELEASE
+$VP_TSEL -= 1
+if
+  $VP_TSEL < 0
+jf @VP_TK_DRAW
+$VP_TSEL = $VP_TMAX
+jump @VP_TK_DRAW
+:VP_TK_K3
+if
+  is_button_pressed 0 17
+jf @VP_TK_K4
+:VP_TK_CLOSE
+clear_help
+gosub @VP_WAITRELEASE
+return
+:VP_TK_K4
+if
+  is_button_pressed 0 16
+jf @VP_TK_KEYS
+clear_help
+gosub @VP_WAITRELEASE
+// fines in $: 100 speeding, 150 reckless, 75 red light, 200 no insurance,
+// 25 jaywalking, 50 disturbing the peace
+$VP_FINE = 100
+if
+  $VP_R2 == 1
+jf @VP_TK_F2
+$VP_FINE = 150
+:VP_TK_F2
+if
+  $VP_R2 == 2
+jf @VP_TK_F3
+$VP_FINE = 75
+:VP_TK_F3
+if
+  $VP_R2 == 3
+jf @VP_TK_F4
+$VP_FINE = 200
+:VP_TK_F4
+if
+  $VP_R2 == 4
+jf @VP_TK_F5
+$VP_FINE = 25
+:VP_TK_F5
+if
+  $VP_R2 == 5
+jf @VP_RET
+$VP_FINE = 50
+return
+
+:VP_STARTPURSUIT
+$VP_PUNT = $VP_NOW
+set_car_mission $VP_SCAR 1
+car_wander_randomly $VP_SCAR
+set_car_driving_style $VP_SCAR 3
+set_car_cruise_speed $VP_SCAR 38.0
+// make the car disable-able: full health, tyres can burst, stuck check on
+set_car_health $VP_SCAR 1000
+set_can_burst_car_tyres $VP_SCAR 1
+add_stuck_car_check $VP_SCAR 2.0 4000
+$VP_STUCKOK = 1
+print_now 'VP_PUR' 6000 1
+$VP_VOICE = 12
+gosub @VP_SAY
+$VP_STAGE = 3
+$VP_STOPT = $VP_NOW
+return
+
+// Vehicle pursuit: felony stop with L + Right, or the car crashes
+// and the driver runs on foot
+:VP_PURSUIT
+if
+  is_car_dead $VP_SCAR
+jf @VP_PU_1
+jump @VP_PU_FOOT
+:VP_PU_1
+gosub @VP_PUNIT_TICK
+gosub @VP_RB_TICK
+if
+  $VP_STAGE == 3
+jf @VP_RET
+:VP_PU_2
+if and
+  is_button_pressed 0 4
+  is_button_pressed 0 11
+  $VP_DIST > 4.0
+  $VP_DIST < 25.0
+jf @VP_PU_3
+gosub @VP_WAITRELEASE
+set_car_mission $VP_SCAR 11
+set_char_obj_leave_car $VP_SUS $VP_SCAR
+set_char_obj_wait_on_foot $VP_SUS
+add_score $PLAYER_CHAR $VP_PAYFEL
+$VP_PAY += $VP_PAYFEL
+print_now 'VP_FEL' 5000 1
+$VP_FELONY += 1
+$VP_STAGE = 2
+gosub @VP_PUNIT_STOP
+return
+:VP_PU_3
+// PIT / ram: car damaged below $VP_DISHP = disabled
+$VP_HP = get_car_health $VP_SCAR
+if
+  $VP_HP < $VP_DISHP
+jf @VP_PU_3A
+jump @VP_PU_DISABLED
+:VP_PU_3A
+// boxed in, flipped or in the water = disabled
+if or
+  is_car_stuck $VP_SCAR
+  is_car_upsidedown $VP_SCAR
+  is_car_in_water $VP_SCAR
+jf @VP_PU_3B
+jump @VP_PU_DISABLED
+:VP_PU_3B
+// spike strip from the radio: hits 15-30 s after you asked for it
+if and
+  $VP_SPIKE == 1
+  $VP_NOW > $VP_SPIKET
+jf @VP_PU_3C
+burst_car_tyre $VP_SCAR 0
+burst_car_tyre $VP_SCAR 2
+$VP_SPIKE = 2
+print_now 'VP_SPKH' 5000 1
+:VP_PU_3C
+// a burst tyre (shot out or spiked) slows the car right down
+if
+  $VP_TYRES == 0
+jf @VP_PU_3D
+if
+  is_car_tyre_burst $VP_SCAR 4
+jf @VP_PU_3D
+$VP_TYRES = 1
+set_car_cruise_speed $VP_SCAR 14.0
+print_now 'VP_TYR' 4000 1
+:VP_PU_3D
+// stopped for 8 s after the chase started? driver bails out
+$VP_SPEED = get_car_speed $VP_SCAR
+if
+  $VP_SPEED < 1.0
+jf @VP_PU_MOVING
+$VP_R = $VP_NOW
+$VP_R -= $VP_STOPT
+if
+  $VP_R > 8000
+jf @VP_RET
+:VP_PU_FOOT
+set_char_obj_leave_car $VP_SUS $VP_SCAR
+set_char_obj_flee_on_foot_till_safe $VP_SUS
+print_now 'VP_FOOT' 4000 1
+$VP_STAGE = 4
+gosub @VP_PUNIT_STOP
+return
+:VP_PU_MOVING
+$VP_STOPT = $VP_NOW
+return
+
+// Car disabled: the driver gives up ($VP_GIVEUPP %) or runs for it
+:VP_PU_DISABLED
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_GIVEUPP
+jf @VP_PU_FOOT
+set_car_mission $VP_SCAR 11
+set_char_obj_leave_car $VP_SUS $VP_SCAR
+set_char_obj_wait_on_foot $VP_SUS
+add_score $PLAYER_CHAR $VP_PAYPIT
+$VP_PAY += $VP_PAYPIT
+print_now 'VP_DIS' 5000 1
+$VP_STAGE = 2
+gosub @VP_PUNIT_STOP
+return
+
+// Extra units join the chase: one after $VP_PUNIT1T, another after $VP_PUNIT2T
+:VP_PUNIT_TICK
+if
+  $VP_PUNITS > 1
+jf @VP_PN_1
+return
+:VP_PN_1
+$VP_R = $VP_NOW
+$VP_R -= $VP_PUNT
+if
+  $VP_PUNITS == 0
+jf @VP_PN_2
+if
+  $VP_R > $VP_PUNIT1T
+jf @VP_RET
+jump @VP_PN_SPAWN
+:VP_PN_2
+if
+  $VP_R > $VP_PUNIT2T
+jf @VP_RET
+:VP_PN_SPAWN
+request_model #POLICE
+request_model #COP
+load_all_models_now
+:VP_LOAD6
+wait 0
+if and
+  has_model_loaded #POLICE
+  has_model_loaded #COP
+jf @VP_LOAD6
+$VP_X2, $VP_Y2, $VP_Z2 = get_offset_from_car_in_world_coords $VP_SCAR 0.0 -70.0 0.0
+$VP_X2, $VP_Y2, $VP_Z2 = get_closest_car_node $VP_X2 $VP_Y2 $VP_Z2
+if
+  $VP_PUNITS == 0
+jf @VP_PN_SECOND
+$VP_P1CAR = create_car #POLICE $VP_X2 $VP_Y2 $VP_Z2
+$VP_P1DRV = create_char_inside_car $VP_P1CAR 6 #COP
+switch_car_siren $VP_P1CAR 1
+set_car_ram_car $VP_P1CAR $VP_SCAR
+set_car_cruise_speed $VP_P1CAR 42.0
+jump @VP_PN_DONE
+:VP_PN_SECOND
+$VP_P2CAR = create_car #POLICE $VP_X2 $VP_Y2 $VP_Z2
+$VP_P2DRV = create_char_inside_car $VP_P2CAR 6 #COP
+switch_car_siren $VP_P2CAR 1
+set_car_ram_car $VP_P2CAR $VP_SCAR
+set_car_cruise_speed $VP_P2CAR 42.0
+:VP_PN_DONE
+mark_model_as_no_longer_needed #POLICE
+mark_model_as_no_longer_needed #COP
+$VP_PUNITS += 1
+print_now 'VP_PUJ' 4000 1
+return
+
+// Roadblock from the radio: two patrol cars across the road ~110 m ahead
+// of the suspect, 10-20 s after you ask. $VP_RBP % of drivers stop there.
+:VP_RB_TICK
+if
+  $VP_RB == 1
+jf @VP_RB_2
+if
+  $VP_NOW > $VP_RBT
+jf @VP_RET
+request_model #POLICE
+request_model #COP
+load_all_models_now
+:VP_LOAD8
+wait 0
+if and
+  has_model_loaded #POLICE
+  has_model_loaded #COP
+jf @VP_LOAD8
+$VP_X2, $VP_Y2, $VP_Z2 = get_offset_from_car_in_world_coords $VP_SCAR 0.0 110.0 0.0
+$VP_RBX, $VP_RBY, $VP_RBZ = get_closest_car_node $VP_X2 $VP_Y2 $VP_Z2
+$VP_HEAD = get_car_heading $VP_SCAR
+$VP_HEAD += 90.0
+$VP_RB1CAR = create_car #POLICE $VP_RBX $VP_RBY $VP_RBZ
+set_car_heading $VP_RB1CAR $VP_HEAD
+car_set_idle $VP_RB1CAR
+switch_car_siren $VP_RB1CAR 1
+$VP_X2, $VP_Y2, $VP_Z2 = get_offset_from_car_in_world_coords $VP_RB1CAR 0.0 -5.5 0.0
+$VP_RB2CAR = create_car #POLICE $VP_X2 $VP_Y2 $VP_RBZ
+set_car_heading $VP_RB2CAR $VP_HEAD
+car_set_idle $VP_RB2CAR
+switch_car_siren $VP_RB2CAR 1
+$VP_RB1DRV = create_char_inside_car $VP_RB1CAR 6 #COP
+$VP_RB2DRV = create_char_inside_car $VP_RB2CAR 6 #COP
+set_char_obj_leave_car $VP_RB1DRV $VP_RB1CAR
+set_char_obj_leave_car $VP_RB2DRV $VP_RB2CAR
+mark_model_as_no_longer_needed #POLICE
+mark_model_as_no_longer_needed #COP
+$VP_RBBLIP = add_blip_for_coord $VP_RBX $VP_RBY $VP_RBZ
+$VP_RBOK = 1
+$VP_RB = 2
+print_now 'VP_RBS' 5000 1
+return
+:VP_RB_2
+if
+  $VP_RB == 2
+jf @VP_RET
+$VP_X2, $VP_Y2, $VP_Z2 = get_car_coordinates $VP_SCAR
+$VP_RBD = get_distance_between_coords_3d $VP_X2 $VP_Y2 $VP_Z2 $VP_RBX $VP_RBY $VP_RBZ
+if
+  $VP_RBD < 18.0
+jf @VP_RET
+remove_blip $VP_RBBLIP
+$VP_RB = 3
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_RBP
+jf @VP_RB_RAM
+// stops at the roadblock and gives up
+set_car_mission $VP_SCAR 11
+set_char_obj_leave_car $VP_SUS $VP_SCAR
+set_char_obj_wait_on_foot $VP_SUS
+add_score $PLAYER_CHAR $VP_PAYPIT
+$VP_PAY += $VP_PAYPIT
+print_now 'VP_RBST' 5000 1
+$VP_STAGE = 2
+gosub @VP_PUNIT_STOP
+return
+:VP_RB_RAM
+print_now 'VP_RBRM' 4000 1
+return
+
+// Chase over: units pull up and stop
+:VP_PUNIT_STOP
+if
+  $VP_PUNITS > 0
+jf @VP_RET
+set_car_mission $VP_P1CAR 11
+if
+  $VP_PUNITS > 1
+jf @VP_RET
+set_car_mission $VP_P2CAR 11
+return
+
+// Arrest: on foot, within 3 m, press Triangle
+:VP_TRYARREST
+if
+  $VP_DIST < 3.0
+jf @VP_RET
+if
+  not is_char_in_any_car $VP_ME
+jf @VP_RET
+if
+  is_button_pressed 0 15
+jf @VP_RET
+gosub @VP_WAITRELEASE
+gosub @VP_ARREST
+return
+
+:VP_ARREST
+// Court case: strong if the reason is on record - a check that found a
+// warrant or stolen plate, a failed breath test, or a search that found
+// something. Otherwise it's weak (decided at the end of the shift).
+$VP_STRONG = 0
+if and
+  $VP_CHKD == 1
+  $VP_WARRANT == 1
+jf @VP_AR_C2
+$VP_STRONG = 1
+:VP_AR_C2
+if and
+  $VP_CHKD == 1
+  $VP_STOLEN == 1
+jf @VP_AR_C3
+$VP_STRONG = 1
+:VP_AR_C3
+if and
+  $VP_BRTD == 1
+  $VP_DRUNK == 1
+jf @VP_AR_C4
+$VP_STRONG = 1
+:VP_AR_C4
+if and
+  $VP_SEARCHED == 1
+  $VP_CONTRA > 0
+jf @VP_AR_C5
+$VP_STRONG = 1
+:VP_AR_C5
+if
+  $VP_STRONG == 1
+jf @VP_AR_WEAK
+$VP_CSTRONG += 1
+jump @VP_AR_COUNT
+:VP_AR_WEAK
+$VP_CWEAK += 1
+:VP_AR_COUNT
+$VP_ARRESTS += 1
+$VP_CAREER += 1
+add_score $PLAYER_CHAR $VP_PAYARR
+$VP_PAY += $VP_PAYARR
+if and
+  $VP_CAROK == 1
+  $VP_STSET == 1
+jf @VP_AR_TRANSPORT
+// the prisoner walks to your cruiser; book them at your station
+$VP_PRIS = $VP_SUS
+$VP_PRISOK = 1
+$VP_SUSOK = 0
+set_char_obj_enter_car_as_passenger $VP_PRIS $VP_CAR
+$VP_SBLIP = add_blip_for_coord $VP_STX $VP_STY $VP_STZ
+$VP_PRIST = $VP_NOW
+print_now 'VP_BOOK' 6000 1
+$VP_VOICE = 14
+gosub @VP_SAY
+jump @VP_AR_DONE
+:VP_AR_TRANSPORT
+// no station marked (or no cruiser): a transport unit takes them
+remove_char_elegantly $VP_SUS
+$VP_SUSOK = 0
+print_now 'VP_TRN' 6000 1
+$VP_VOICE = 14
+gosub @VP_SAY
+:VP_AR_DONE
+gosub @VP_ENDCALL
+gosub @VP_PROMOTE
+return
+
+// Career rank, kept in your save: 5, 15, 30, 50 arrests
+:VP_PROMOTE
+if
+  $VP_CAREER == 5
+jf @VP_PR_2
+print 'VP_RK1' 6000 1
+:VP_PR_2
+if
+  $VP_CAREER == 15
+jf @VP_PR_3
+print 'VP_RK2' 6000 1
+:VP_PR_3
+if
+  $VP_CAREER == 30
+jf @VP_PR_4
+print 'VP_RK3' 6000 1
+:VP_PR_4
+if
+  $VP_CAREER == 50
+jf @VP_RET
+print 'VP_RK4' 6000 1
+return
+
+// Prisoner in your cruiser: drive into the station marker to book them
+:VP_PRISON_TICK
+if
+  $VP_PRISOK == 1
+jf @VP_RET
+if
+  is_char_dead $VP_PRIS
+jf @VP_PT_2
+print_now 'VP_PDD' 5000 1
+mark_char_as_no_longer_needed $VP_PRIS
+jump @VP_PT_CLEAR
+:VP_PT_2
+if
+  $VP_CAROK == 1
+jf @VP_PT_TRANSPORT
+if
+  is_char_in_car $VP_PRIS $VP_CAR
+jf @VP_PT_WAIT
+if
+  locate_char_in_car_2d $VP_ME $VP_STX $VP_STY 6.0 6.0 1
+jf @VP_RET
+delete_char $VP_PRIS
+add_score $PLAYER_CHAR $VP_PAYBOOK
+$VP_PAY += $VP_PAYBOOK
+$VP_BOOKS += 1
+print_now 'VP_BKD' 5000 1
+jump @VP_PT_CLEAR
+:VP_PT_WAIT
+// still not in the car after 30 s: transport unit takes them
+$VP_R = $VP_NOW
+$VP_R -= $VP_PRIST
+if
+  $VP_R > 30000
+jf @VP_RET
+:VP_PT_TRANSPORT
+remove_char_elegantly $VP_PRIS
+print_now 'VP_TRN2' 5000 1
+:VP_PT_CLEAR
+remove_blip $VP_SBLIP
+$VP_PRISOK = 0
+return
+
+// Robbery crew: ends when all three are down, or you lose them
+:VP_CREWTICK
+if and
+  is_char_dead $VP_SUS
+  is_char_dead $VP_SUS2
+  is_char_dead $VP_SUS3
+jf @VP_CR_2
+add_score $PLAYER_CHAR $VP_PAYCREW
+$VP_PAY += $VP_PAYCREW
+print_now 'VP_SEC' 5000 1
+gosub @VP_ENDCALL
+return
+:VP_CR_2
+$VP_X, $VP_Y, $VP_Z = get_char_coordinates $VP_ME
+$VP_DIST = get_distance_between_coords_3d $VP_X $VP_Y $VP_Z $VP_CX $VP_CY $VP_CZ
+// helicopter re-aims over you about every 5 s
+if
+  $VP_HELIOK == 1
+jf @VP_CR_3
+$VP_R = generate_random_int_in_range 0 300
+if
+  $VP_R == 0
+jf @VP_CR_3
+$VP_Z2 = $VP_Z
+$VP_Z2 += 30.0
+heli_goto_coords $VP_HELI $VP_X $VP_Y $VP_Z2 30
+:VP_CR_3
+if
+  $VP_STAGE == 5
+jf @VP_CR_4
+if
+  $VP_DIST > 350.0
+jf @VP_RET
+print_now 'VP_LOST' 5000 1
+gosub @VP_ENDCALL
+return
+:VP_CR_4
+if
+  $VP_DIST < 45.0
+jf @VP_CR_TOUT
+if
+  not is_char_dead $VP_SUS
+jf @VP_CR_A
+set_char_obj_kill_player_on_foot $VP_SUS $PLAYER_CHAR
+:VP_CR_A
+if
+  not is_char_dead $VP_SUS2
+jf @VP_CR_B
+set_char_obj_kill_player_on_foot $VP_SUS2 $PLAYER_CHAR
+:VP_CR_B
+if
+  not is_char_dead $VP_SUS3
+jf @VP_CR_C
+set_char_obj_kill_player_on_foot $VP_SUS3 $PLAYER_CHAR
+:VP_CR_C
+print_now 'VP_SHOT' 5000 1
+$VP_STAGE = 5
+return
+:VP_CR_TOUT
+$VP_R = $VP_NOW
+$VP_R -= $VP_CALLT
+if
+  $VP_R > 360000
+jf @VP_RET
+print_now 'VP_TOUT' 5000 1
+gosub @VP_ENDCALL
+return
+
+:VP_SUSDOWN
+print_now 'VP_DOWN' 5000 1
+if and
+  $VP_CALL == 11
+  $VP_VICOK == 1
+jf @VP_SD_1
+if
+  not is_char_dead $VP_VIC
+jf @VP_SD_1
+print_now 'VP_OSAF' 5000 1
+add_score $PLAYER_CHAR $VP_PAYDOWN
+$VP_PAY += $VP_PAYDOWN
+:VP_SD_1
+if
+  $VP_STAGE == 5
+jf @VP_SD_2
+add_score $PLAYER_CHAR $VP_PAYDOWN
+$VP_PAY += $VP_PAYDOWN
+:VP_SD_2
+gosub @VP_ENDCALL
+return
+
+// Close the call and schedule the next one in 45-90 s
+:VP_ENDCALL
+if
+  $VP_BLIPOK == 1
+jf @VP_EC_2
+remove_blip $VP_BLIP
+$VP_BLIPOK = 0
+:VP_EC_2
+if
+  $VP_SUSOK == 1
+jf @VP_EC_3
+mark_char_as_no_longer_needed $VP_SUS
+$VP_SUSOK = 0
+:VP_EC_3
+if
+  $VP_SCAROK == 1
+jf @VP_EC_4
+if
+  $VP_STUCKOK == 1
+jf @VP_EC_3B
+remove_stuck_car_check $VP_SCAR
+$VP_STUCKOK = 0
+:VP_EC_3B
+mark_car_as_no_longer_needed $VP_SCAR
+$VP_SCAROK = 0
+:VP_EC_4
+if
+  $VP_PUNITS > 0
+jf @VP_EC_4C
+mark_char_as_no_longer_needed $VP_P1DRV
+mark_car_as_no_longer_needed $VP_P1CAR
+if
+  $VP_PUNITS > 1
+jf @VP_EC_4B
+mark_char_as_no_longer_needed $VP_P2DRV
+mark_car_as_no_longer_needed $VP_P2CAR
+:VP_EC_4B
+$VP_PUNITS = 0
+:VP_EC_4C
+if
+  $VP_VICOK == 1
+jf @VP_EC_5
+mark_char_as_no_longer_needed $VP_VIC
+$VP_VICOK = 0
+:VP_EC_5
+if
+  $VP_CREWOK == 1
+jf @VP_EC_6
+mark_char_as_no_longer_needed $VP_SUS2
+mark_char_as_no_longer_needed $VP_SUS3
+$VP_CREWOK = 0
+:VP_EC_6
+if
+  $VP_RBOK == 1
+jf @VP_EC_6B
+if
+  $VP_RB == 2
+jf @VP_EC_6A
+remove_blip $VP_RBBLIP
+:VP_EC_6A
+mark_char_as_no_longer_needed $VP_RB1DRV
+mark_char_as_no_longer_needed $VP_RB2DRV
+mark_car_as_no_longer_needed $VP_RB1CAR
+mark_car_as_no_longer_needed $VP_RB2CAR
+$VP_RBOK = 0
+:VP_EC_6B
+$VP_RB = 0
+if
+  $VP_OCAROK == 1
+jf @VP_EC_6C
+mark_car_as_no_longer_needed $VP_OCAR
+$VP_OCAROK = 0
+:VP_EC_6C
+if
+  $VP_HELIOK == 1
+jf @VP_EC_7
+mark_char_as_no_longer_needed $VP_HPIL
+mark_car_as_no_longer_needed $VP_HELI
+$VP_HELIOK = 0
+:VP_EC_7
+$VP_CALL = 0
+$VP_STAGE = 0
+$VP_MENU = 0
+$VP_R = generate_random_int_in_range $VP_CALLMIN $VP_CALLMAX
+$VP_NEXTCALL = $VP_NOW
+$VP_NEXTCALL += $VP_R
+return
+
+// ---------------------------------------------------------------------
+//  SUPPORT UNITS (backup, EMS) - one at a time
+//  Set $VP_UMODEL, $VP_UPEDM, $VP_UPT before gosub @VP_UNIT
+// ---------------------------------------------------------------------
+:VP_UNIT
+request_model $VP_UMODEL
+request_model $VP_UPEDM
+load_all_models_now
+:VP_LOAD3
+wait 0
+if and
+  has_model_loaded $VP_UMODEL
+  has_model_loaded $VP_UPEDM
+jf @VP_LOAD3
+$VP_UX, $VP_UY, $VP_UZ = get_offset_from_char_in_world_coords $VP_ME 0.0 -80.0 0.0
+$VP_UX, $VP_UY, $VP_UZ = get_closest_car_node $VP_UX $VP_UY $VP_UZ
+$VP_UCAR = create_car $VP_UMODEL $VP_UX $VP_UY $VP_UZ
+$VP_UPED1 = create_char_inside_car $VP_UCAR $VP_UPT $VP_UPEDM
+$VP_UPED2 = create_char_as_passenger $VP_UCAR $VP_UPT $VP_UPEDM 0
+$VP_X, $VP_Y, $VP_Z = get_char_coordinates $VP_ME
+car_goto_coordinates $VP_UCAR $VP_X $VP_Y $VP_Z
+set_car_cruise_speed $VP_UCAR 28.0
+mark_model_as_no_longer_needed $VP_UMODEL
+mark_model_as_no_longer_needed $VP_UPEDM
+$VP_UACTIVE = 1
+$VP_UTIME = $VP_NOW
+return
+
+:VP_UNIT_TICK
+if
+  $VP_UACTIVE == 0
+jf @VP_UT_2
+return
+:VP_UT_2
+if
+  is_car_dead $VP_UCAR
+jf @VP_UT_3
+jump @VP_UT_RELEASE
+:VP_UT_3
+$VP_R = $VP_NOW
+$VP_R -= $VP_UTIME
+if
+  $VP_UACTIVE == 1
+jf @VP_UT_ONSCENE
+// driving in: keep heading to where you are now
+$VP_UX, $VP_UY, $VP_UZ = get_car_coordinates $VP_UCAR
+$VP_X, $VP_Y, $VP_Z = get_char_coordinates $VP_ME
+$VP_UDIST = get_distance_between_coords_3d $VP_X $VP_Y $VP_Z $VP_UX $VP_UY $VP_UZ
+if
+  $VP_UDIST < 20.0
+jf @VP_UT_DRIVE
+set_car_mission $VP_UCAR 11
+set_char_obj_leave_car $VP_UPED1 $VP_UCAR
+set_char_obj_leave_car $VP_UPED2 $VP_UCAR
+print_now 'VP_UOS' 4000 1
+$VP_UACTIVE = 2
+$VP_UTIME = $VP_NOW
+// armed suspect on scene? backup engages
+if and
+  $VP_STAGE == 5
+  $VP_SUSOK == 1
+  $VP_UPT == 6
+jf @VP_RET
+set_char_obj_kill_char_on_foot $VP_UPED1 $VP_SUS
+set_char_obj_kill_char_on_foot $VP_UPED2 $VP_SUS
+return
+:VP_UT_DRIVE
+// re-aim every 5 s; give up after 2 minutes
+if
+  $VP_R > 120000
+jf @VP_UT_4
+jump @VP_UT_RELEASE
+:VP_UT_4
+$VP_R2 = generate_random_int_in_range 0 300
+if
+  $VP_R2 == 0
+jf @VP_RET
+car_goto_coordinates $VP_UCAR $VP_X $VP_Y $VP_Z
+return
+:VP_UT_ONSCENE
+// unit clears after 90 s on scene
+if
+  $VP_R > 90000
+jf @VP_RET
+:VP_UT_RELEASE
+mark_char_as_no_longer_needed $VP_UPED1
+mark_char_as_no_longer_needed $VP_UPED2
+mark_car_as_no_longer_needed $VP_UCAR
+$VP_UACTIVE = 0
+return
+
+// ---------------------------------------------------------------------
+//  MDT (in your cruiser): Left/Right = page, Circle = close
+//  Page 1 current call | Page 2 last ID/plate check | Page 3 career
+//  Page 4 records: this shift's checks and finds
+// ---------------------------------------------------------------------
+:VP_MDT
+gosub @VP_WAITRELEASE
+$VP_PAGE = 0
+:VP_MDT_DRAW
+clear_help
+if
+  $VP_PAGE == 0
+jf @VP_MDT_P2
+gosub @VP_MDT_CALLPAGE
+jump @VP_MDT_KEYS
+:VP_MDT_P2
+if
+  $VP_PAGE == 1
+jf @VP_MDT_P3
+gosub @VP_MDT_CHECKPAGE
+jump @VP_MDT_KEYS
+:VP_MDT_P3
+if
+  $VP_PAGE == 2
+jf @VP_MDT_P4
+gosub @VP_MDT_SHIFTPAGE
+jump @VP_MDT_KEYS
+:VP_MDT_P4
+gosub @VP_MDT_RECPAGE
+
+:VP_MDT_KEYS
+wait 0
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_MDT_CLOSE
+if
+  is_char_in_car $VP_ME $VP_CAR
+jf @VP_MDT_CLOSE
+if
+  is_button_pressed 0 11
+jf @VP_MDT_K2
+gosub @VP_WAITRELEASE
+$VP_PAGE += 1
+if
+  $VP_PAGE > 3
+jf @VP_MDT_DRAW
+$VP_PAGE = 0
+jump @VP_MDT_DRAW
+:VP_MDT_K2
+if
+  is_button_pressed 0 10
+jf @VP_MDT_K3
+gosub @VP_WAITRELEASE
+$VP_PAGE -= 1
+if
+  $VP_PAGE < 0
+jf @VP_MDT_DRAW
+$VP_PAGE = 3
+jump @VP_MDT_DRAW
+:VP_MDT_K3
+if
+  is_button_pressed 0 17
+jf @VP_MDT_KEYS
+:VP_MDT_CLOSE
+clear_help
+gosub @VP_WAITRELEASE
+return
+
+:VP_MDT_CALLPAGE
+if
+  $VP_CALL == 0
+jf @VP_MC_1
+print_help 'VP_M0'
+return
+:VP_MC_1
+if
+  $VP_CALL == 1
+jf @VP_MC_2
+print_help 'VP_M1'
+return
+:VP_MC_2
+if
+  $VP_CALL == 2
+jf @VP_MC_3
+print_help 'VP_M2'
+return
+:VP_MC_3
+if
+  $VP_CALL == 3
+jf @VP_MC_4
+print_help 'VP_M3'
+return
+:VP_MC_4
+if
+  $VP_CALL == 4
+jf @VP_MC_5
+print_help 'VP_M4'
+return
+:VP_MC_5
+if
+  $VP_CALL == 5
+jf @VP_MC_6
+print_help 'VP_M5'
+return
+:VP_MC_6
+if
+  $VP_CALL == 6
+jf @VP_MC_7
+print_help 'VP_M6'
+return
+:VP_MC_7
+if
+  $VP_CALL == 7
+jf @VP_MC_8
+print_help 'VP_M7'
+return
+:VP_MC_8
+if
+  $VP_CALL == 8
+jf @VP_MC_9
+print_help 'VP_M8'
+return
+:VP_MC_9
+if
+  $VP_CALL == 9
+jf @VP_MC_10
+print_help 'VP_M9'
+return
+:VP_MC_10
+if
+  $VP_CALL == 10
+jf @VP_MC_11
+print_help 'VP_M10'
+return
+:VP_MC_11
+print_help 'VP_M11'
+return
+
+:VP_MDT_CHECKPAGE
+if
+  $VP_PLATE == 0
+jf @VP_MK_1
+print_help 'VP_P0'
+return
+:VP_MK_1
+if
+  $VP_PLATE == 1
+jf @VP_MK_2
+print_help 'VP_P1'
+return
+:VP_MK_2
+if
+  $VP_PLATE == 2
+jf @VP_MK_3
+print_help 'VP_P2'
+return
+:VP_MK_3
+if
+  $VP_PLATE == 3
+jf @VP_MK_4
+print_help 'VP_P3'
+return
+:VP_MK_4
+if
+  $VP_PLATE == 4
+jf @VP_MK_5
+print_help 'VP_P4'
+return
+:VP_MK_5
+print_help 'VP_P5'
+return
+
+:VP_MDT_SHIFTPAGE
+// career rank in the box, career arrests as a number line
+if
+  $VP_CAREER < 5
+jf @VP_MS_1
+print_help 'VP_R0'
+jump @VP_MS_NUM
+:VP_MS_1
+if
+  $VP_CAREER < 15
+jf @VP_MS_2
+print_help 'VP_R1'
+jump @VP_MS_NUM
+:VP_MS_2
+if
+  $VP_CAREER < 30
+jf @VP_MS_3
+print_help 'VP_R2'
+jump @VP_MS_NUM
+:VP_MS_3
+if
+  $VP_CAREER < 50
+jf @VP_MS_4
+print_help 'VP_R3'
+jump @VP_MS_NUM
+:VP_MS_4
+print_help 'VP_R4'
+:VP_MS_NUM
+print_with_number_now 'VP_MSA' $VP_CAREER 4000 1
+return
+
+// Records: the box explains the codes, the line below has the numbers
+:VP_MDT_RECPAGE
+print_help 'VP_RECH'
+clear_prints
+print_with_6_numbers 'VP_REC' $VP_RCHK $VP_RWAR $VP_RSTO $VP_RDUI $VP_RCON $VP_RLAST 4000 1
+return
+
+// ---------------------------------------------------------------------
+//  RADIO (anywhere on duty): Up/Down = pick, Cross = send, Circle = close
+// ---------------------------------------------------------------------
+:VP_RADIO
+gosub @VP_WAITRELEASE
+$VP_SEL = 0
+:VP_RADIO_DRAW
+clear_help
+if
+  $VP_SEL == 0
+jf @VP_RD_1
+print_help 'VP_RD0'
+jump @VP_RADIO_KEYS
+:VP_RD_1
+if
+  $VP_SEL == 1
+jf @VP_RD_2
+print_help 'VP_RD1'
+jump @VP_RADIO_KEYS
+:VP_RD_2
+if
+  $VP_SEL == 2
+jf @VP_RD_3
+print_help 'VP_RD2'
+jump @VP_RADIO_KEYS
+:VP_RD_3
+if
+  $VP_SEL == 3
+jf @VP_RD_4
+print_help 'VP_RD3'
+jump @VP_RADIO_KEYS
+:VP_RD_4
+if
+  $VP_SEL == 4
+jf @VP_RD_5
+print_help 'VP_RD4'
+jump @VP_RADIO_KEYS
+:VP_RD_5
+if
+  $VP_SEL == 5
+jf @VP_RD_6
+print_help 'VP_RD5'
+jump @VP_RADIO_KEYS
+:VP_RD_6
+if
+  $VP_SEL == 6
+jf @VP_RD_7
+print_help 'VP_RD6'
+jump @VP_RADIO_KEYS
+:VP_RD_7
+print_help 'VP_RD7'
+
+:VP_RADIO_KEYS
+wait 0
+if
+  is_player_playing $PLAYER_CHAR
+jf @VP_RADIO_CLOSE
+if
+  is_button_pressed 0 9
+jf @VP_RK_UP
+gosub @VP_WAITRELEASE
+$VP_SEL += 1
+if
+  $VP_SEL > 7
+jf @VP_RADIO_DRAW
+$VP_SEL = 0
+jump @VP_RADIO_DRAW
+:VP_RK_UP
+if
+  is_button_pressed 0 8
+jf @VP_RK_SEND
+gosub @VP_WAITRELEASE
+$VP_SEL -= 1
+if
+  $VP_SEL < 0
+jf @VP_RADIO_DRAW
+$VP_SEL = 7
+jump @VP_RADIO_DRAW
+:VP_RK_SEND
+if
+  is_button_pressed 0 16
+jf @VP_RK_CLOSE
+clear_help
+gosub @VP_WAITRELEASE
+gosub @VP_RADIO_DO
+return
+:VP_RK_CLOSE
+if
+  is_button_pressed 0 17
+jf @VP_RADIO_KEYS
+:VP_RADIO_CLOSE
+clear_help
+gosub @VP_WAITRELEASE
+return
+
+:VP_RADIO_DO
+if
+  $VP_SEL == 0
+jf @VP_DO_1
+// 10-8: in service
+print_now 'VP_108' 4000 1
+$VP_VOICE = 8
+gosub @VP_SAY
+return
+:VP_DO_1
+if
+  $VP_SEL == 1
+jf @VP_DO_2
+// backup: one patrol car, two officers
+if
+  $VP_UACTIVE == 0
+jf @VP_DO_BUSY
+$VP_UMODEL = #POLICE
+$VP_UPEDM = #COP
+$VP_UPT = 6
+gosub @VP_UNIT
+print_now 'VP_BKO' 5000 1
+$VP_VOICE = 9
+gosub @VP_SAY
+return
+:VP_DO_2
+if
+  $VP_SEL == 2
+jf @VP_DO_3
+// EMS: ambulance with two medics
+if
+  $VP_UACTIVE == 0
+jf @VP_DO_BUSY
+$VP_UMODEL = #AMBULAN
+$VP_UPEDM = #MEDIC
+$VP_UPT = 16
+gosub @VP_UNIT
+print_now 'VP_EMS' 5000 1
+$VP_VOICE = 10
+gosub @VP_SAY
+return
+:VP_DO_3
+if
+  $VP_SEL == 3
+jf @VP_DO_4
+// clear the current call (code 4)
+if
+  $VP_CALL > 0
+jf @VP_RET
+gosub @VP_ENDCALL
+print_now 'VP_CLR' 4000 1
+$VP_VOICE = 11
+gosub @VP_SAY
+return
+:VP_DO_4
+if
+  $VP_SEL == 4
+jf @VP_DO_5
+gosub @VP_NEWCRUISER
+return
+:VP_DO_5
+if
+  $VP_SEL == 5
+jf @VP_DO_6
+// spike strip: only during a vehicle pursuit, one per call
+if
+  $VP_STAGE == 3
+jf @VP_DO_NOPU
+if
+  $VP_SPIKE == 0
+jf @VP_DO_SPKU
+$VP_R = generate_random_int_in_range 15000 30000
+$VP_SPIKET = $VP_NOW
+$VP_SPIKET += $VP_R
+$VP_SPIKE = 1
+print_now 'VP_SPKR' 5000 1
+$VP_VOICE = 13
+gosub @VP_SAY
+return
+:VP_DO_NOPU
+print_now 'VP_NOPU' 4000 1
+return
+:VP_DO_SPKU
+print_now 'VP_SPKU' 4000 1
+return
+:VP_DO_6
+if
+  $VP_SEL == 6
+jf @VP_DO_7
+// roadblock: only during a vehicle pursuit, one per call
+if
+  $VP_STAGE == 3
+jf @VP_DO_NOPR
+if
+  $VP_RB == 0
+jf @VP_DO_RBU
+$VP_R = generate_random_int_in_range 10000 20000
+$VP_RBT = $VP_NOW
+$VP_RBT += $VP_R
+$VP_RB = 1
+print_now 'VP_RBR' 5000 1
+$VP_VOICE = 18
+gosub @VP_SAY
+return
+:VP_DO_NOPR
+print_now 'VP_NOPR' 4000 1
+return
+:VP_DO_RBU
+print_now 'VP_RBU' 4000 1
+return
+:VP_DO_7
+// 10-42: end of shift
+$VP_ENDSHIFT = 1
+return
+:VP_DO_BUSY
+print_now 'VP_BUSY' 4000 1
+return
+
+// ---------------------------------------------------------------------
+//  SIREN, LIGHTS AND REPLACEMENT CRUISER
+// ---------------------------------------------------------------------
+:VP_SIRENTOGGLE
+if
+  $VP_SIREN == 0
+jf @VP_SIREN_OFF
+switch_car_siren $VP_CAR 1
+$VP_SIREN = 1
+print_now 'VP_SON' 2000 1
+return
+:VP_SIREN_OFF
+switch_car_siren $VP_CAR 0
+$VP_SIREN = 0
+print_now 'VP_SOFF' 2000 1
+return
+
+// Radio "New cruiser": one is dropped on the road behind you
+:VP_NEWCRUISER
+if
+  $VP_CAROK == 0
+jf @VP_NC_HAVE
+request_model #POLICE
+load_all_models_now
+:VP_LOAD5
+wait 0
+if
+  has_model_loaded #POLICE
+jf @VP_LOAD5
+$VP_X, $VP_Y, $VP_Z = get_offset_from_char_in_world_coords $VP_ME 0.0 -25.0 0.0
+$VP_X, $VP_Y, $VP_Z = get_closest_car_node $VP_X $VP_Y $VP_Z
+$VP_CAR = create_car #POLICE $VP_X $VP_Y $VP_Z
+mark_model_as_no_longer_needed #POLICE
+$VP_CAROK = 1
+$VP_SIREN = 0
+$VP_CBLIP = add_blip_for_car $VP_CAR
+$VP_CBLIPOK = 1
+print_now 'VP_NCAR' 5000 1
+return
+:VP_NC_HAVE
+print_now 'VP_HAVE' 4000 1
+return
+
+// Remove the new cruiser's blip once you're in it
+:VP_CAR_TICK
+if
+  $VP_CBLIPOK == 1
+jf @VP_RET
+if
+  $VP_CAROK == 1
+jf @VP_CT_CLEAR
+if
+  is_char_in_car $VP_ME $VP_CAR
+jf @VP_RET
+:VP_CT_CLEAR
+remove_blip $VP_CBLIP
+$VP_CBLIPOK = 0
+return
+
+// Debug steps 10-12 (first pass of the patrol loop)
+:VP_DBGSTEP10
+if
+  $VP_DEBUG == 1
+jf @VP_RET
+print_with_number_now 'VP_DBG' 10 2000 1
+wait 600
+return
+:VP_DBGSTEP11
+if
+  $VP_DEBUG == 1
+jf @VP_RET
+print_with_number_now 'VP_DBG' 11 2000 1
+wait 600
+return
+:VP_DBGSTEP12
+if
+  $VP_DEBUG == 1
+jf @VP_RET
+print_with_number_now 'VP_DBG' 12 2000 1
+wait 600
+return
+
+// ---------------------------------------------------------------------
+//  END OF SHIFT (radio 10-42, or you died / got busted)
+//  No waits in here: it runs in one go, right before the mission ends.
+// ---------------------------------------------------------------------
+:VP_OFFDUTY
+clear_help
+if
+  $VP_CALL > 0
+jf @VP_OD_2
+gosub @VP_ENDCALL
+:VP_OD_2
+if
+  $VP_UACTIVE == 0
+jf @VP_OD_UNIT
+jump @VP_OD_3
+:VP_OD_UNIT
+mark_char_as_no_longer_needed $VP_UPED1
+mark_char_as_no_longer_needed $VP_UPED2
+mark_car_as_no_longer_needed $VP_UCAR
+$VP_UACTIVE = 0
+:VP_OD_3
+if
+  $VP_PARTNEROK == 1
+jf @VP_OD_4
+mark_char_as_no_longer_needed $VP_PARTNER
+$VP_PARTNEROK = 0
+:VP_OD_4
+if
+  $VP_CAROK == 1
+jf @VP_OD_5
+mark_car_as_no_longer_needed $VP_CAR
+$VP_CAROK = 0
+:VP_OD_5
+if
+  $VP_PRISOK == 1
+jf @VP_OD_6
+mark_char_as_no_longer_needed $VP_PRIS
+remove_blip $VP_SBLIP
+$VP_PRISOK = 0
+:VP_OD_6
+if
+  $VP_CBLIPOK == 1
+jf @VP_OD_7
+remove_blip $VP_CBLIP
+$VP_CBLIPOK = 0
+:VP_OD_7
+set_max_wanted_level 6
+set_police_ignore_player $PLAYER_CHAR 0
+clear_prints
+
+// COURT: every arrest this shift is decided now.
+// Strong case (confirmed by a check, breath test or search): $VP_CONVSTRONG %
+// Weak case (no evidence on record):                          $VP_CONVWEAK %
+:VP_CO_STRONG
+if
+  $VP_CSTRONG > 0
+jf @VP_CO_WEAK
+$VP_CSTRONG -= 1
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_CONVSTRONG
+jf @VP_CO_S_DISM
+$VP_CONV += 1
+jump @VP_CO_STRONG
+:VP_CO_S_DISM
+$VP_DISM += 1
+jump @VP_CO_STRONG
+:VP_CO_WEAK
+if
+  $VP_CWEAK > 0
+jf @VP_CO_PAY
+$VP_CWEAK -= 1
+$VP_R = generate_random_int_in_range 0 100
+if
+  $VP_R < $VP_CONVWEAK
+jf @VP_CO_W_DISM
+$VP_CONV += 1
+jump @VP_CO_WEAK
+:VP_CO_W_DISM
+$VP_DISM += 1
+jump @VP_CO_WEAK
+:VP_CO_PAY
+$VP_CPAY = $VP_CONV
+$VP_CPAY *= $VP_PAYCONV
+add_score $PLAYER_CHAR $VP_CPAY
+return
+
+// ---------------------------------------------------------------------
+//  Wait until the menu buttons are let go (stops one press counting twice)
+// ---------------------------------------------------------------------
+:VP_WAITRELEASE
+wait 0
+if or
+  is_button_pressed 0 8
+  is_button_pressed 0 9
+  is_button_pressed 0 10
+  is_button_pressed 0 11
+  is_button_pressed 0 14
+  is_button_pressed 0 15
+  is_button_pressed 0 16
+  is_button_pressed 0 17
+jf @VP_RET
+jump @VP_WAITRELEASE
+
+// ---------------------------------------------------------------------
+//  DISPATCH VOICE: vcpd_voice.txt is made by the installer and holds
+//  the game audio names the voice lines were installed under.
+// ---------------------------------------------------------------------
+{$INCLUDE vcpd_voice.txt}

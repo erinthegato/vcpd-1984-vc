@@ -13,14 +13,16 @@ What it does, in order:
   2. backs up everything it will change (zip in vc_backups)
   3. adds the mod's text to text/american.gxt
   4. installs the dispatch voice lines into the audio folder
-  5. decompiles your ORIGINAL main.scm with Sanny Builder, adds VCPD 1984,
-     compiles it and installs it
+  5. decompiles your ORIGINAL main.scm with Sanny Builder, adds VCPD 1984
+     (a small part in MAIN, the shift as a new mission), compiles it and
+     installs it
   6. copies the changed files to your Vita (if you gave the Vita folder)
 
 UNINSTALL.bat puts the originals back.
 """
 import array
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -38,14 +40,16 @@ ORIGINALS = HERE / "vcpd_originals"          # untouched main.scm kept here
 # (cloud sync can lock files and cause "Access is denied")
 WORK = Path(os.environ.get("VCPD_BUILD") or Path(tempfile.gettempdir()) / "vcpd_build")
 VOICE_DIR = HERE / "voice"
-SCRIPT = HERE / "vcpd1984_vc.txt"
+SCRIPT = HERE / "vcpd1984_vc.txt"      # goes in MAIN: settings + off-duty loop
+SHIFT = HERE / "vcpd_shift.txt"        # the shift: added as a new mission
 TEXT = HERE / "vcpd_text.txt"
 
-# The 15 voice lines, in the order the script numbers them ($VP_VOICE 1-15)
+# The voice lines, in the order the script numbers them ($VP_VOICE 1-18).
+# A line whose voice/<name>.wav is missing is simply skipped (VP_SAY stays quiet).
 VOICE_LINES = ["dp_stolen", "dp_reckless", "dp_robbery", "dp_shots", "dp_dui", "dp_domestic",
                "dp_crew", "dp_108", "dp_backup", "dp_ems", "dp_clear", "dp_pursuit",
-               "dp_spike", "dp_custody", "dp_1042"]
-# Used only if the game has fewer than 15 unused audio names: these get replaced.
+               "dp_spike", "dp_custody", "dp_1042", "dp_shoplift", "dp_officer", "dp_roadblock"]
+# Used only if the game has too few unused audio names: these get replaced.
 FALLBACK_GROUP = "bust_"
 
 
@@ -111,35 +115,69 @@ def find_sanny():
 # ---------------------------------------------------------------- script injection
 
 def inject(decompiled):
-    """Add the start line and the include to a decompiled main.scm text."""
-    if "VCPD_START" in decompiled:
+    """Add VCPD 1984 to a decompiled main.scm text (Sanny Builder 4 layout):
+      - the MAIN part: a start line under the first start_new_script, and
+        an include of vcpd1984_vc.txt just above "Mission 0"
+      - the shift as a NEW MISSION after the game's last one: one more in
+        DEFINE MISSIONS, a DEFINE MISSION line for @VP_MISSION, and an
+        include of vcpd_shift.txt at the very end
+    The start line passes the new mission's number to the off-duty loop."""
+    if "VCPD_START" in decompiled or "VP_MISSION" in decompiled:
         raise ValueError("this main.scm already contains VCPD 1984")
     lines = decompiled.splitlines()
+
+    count_at = next((i for i, l in enumerate(lines)
+                     if re.match(r"\s*DEFINE\s+MISSIONS\s+\d+\s*(//.*)?$", l, re.I)), None)
+    if count_at is None:
+        raise ValueError("couldn't find the 'DEFINE MISSIONS' line at the top. Decompile with "
+                         "Sanny Builder 4 in GTA Vice City mode (it writes that line)")
+    count = int(re.search(r"\d+", lines[count_at]).group())
+    defs = [(i, int(m.group(1))) for i, l in enumerate(lines)
+            for m in [re.match(r"\s*DEFINE\s+MISSION\s+(\d+)\s+AT\s+@\w+", l, re.I)] if m]
+    if [n for _, n in defs] != list(range(count)):
+        raise ValueError(f"'DEFINE MISSIONS {count}' doesn't match the DEFINE MISSION lines under it "
+                         f"(found {len(defs)}). Is this a normal Vice City main.scm?")
+    last_def = defs[-1][0] if defs else count_at
+
     starter = next((i for i, l in enumerate(lines)
                     if l.strip().lower().startswith(("start_new_script @", "004f:", "create_thread @"))), None)
     if starter is None:
         raise ValueError("couldn't find where the game starts its scripts (start_new_script)")
     mission0 = next((i for i, l in enumerate(lines)
-                     if l.strip().startswith("//") and "mission 0" in l.lower()), None)
+                     if l.strip().startswith("//") and re.search(r"mission 0\b", l, re.I)), None)
     if mission0 is None:
-        raise ValueError("couldn't find the 'Mission 0' line")
+        raise ValueError("couldn't find the '//-------------Mission 0---------------' line")
     if mission0 < starter:
         raise ValueError("unexpected layout: 'Mission 0' comes before the script starts")
-    out = lines[:starter + 1] + ["start_new_script @VCPD_START"] + lines[starter + 1:mission0]
-    out += ["", "{$INCLUDE vcpd1984_vc.txt}", ""] + lines[mission0:]
+    if starter < last_def:
+        raise ValueError("unexpected layout: a start_new_script line comes before the DEFINE lines")
+
+    lines[count_at] = f"DEFINE MISSIONS {count + 1}"
+    out = (lines[:last_def + 1]
+           + [f"DEFINE MISSION {count} AT @VP_MISSION          // VCPD 1984 shift"]
+           + lines[last_def + 1:starter + 1]
+           + [f"start_new_script @VCPD_START {count}"]
+           + lines[starter + 1:mission0]
+           + ["", "{$INCLUDE vcpd1984_vc.txt}", ""]
+           + lines[mission0:]
+           + ["", f"//-------------Mission {count}---------------", "// VCPD 1984 shift",
+              "{$INCLUDE vcpd_shift.txt}"])
     return "\n".join(out) + "\n"
 
 
 def voice_script(names):
-    """The VP_SAY routine: plays voice line $VP_VOICE (1-15) through mission audio slot 1."""
+    """The VP_SAY routine: plays voice line $VP_VOICE through mission audio slot 1.
+    names: audio names for lines 1, 2, 3... or (line number, audio name) pairs,
+    so a missing line can be left out. Lines that aren't listed play nothing."""
+    pairs = [p if isinstance(p, (tuple, list)) else (i, p) for i, p in enumerate(names, 1)]
     out = [":VP_SAY",
            "if",
            "  $VP_VOICEON == 1",
            "jf @VP_RET",
            "clear_mission_audio 1"]
-    for i, name in enumerate(names, 1):
-        out += ["if", f"  $VP_VOICE == {i}", f"jf @VP_SAY_{i + 1}",
-                f"load_mission_audio 1 '{name}'", "jump @VP_SAY_LOAD", f":VP_SAY_{i + 1}"]
+    for k, (num, name) in enumerate(pairs, 1):
+        out += ["if", f"  $VP_VOICE == {num}", f"jf @VP_SAY_{k + 1}",
+                f"load_mission_audio 1 '{name}'", "jump @VP_SAY_LOAD", f":VP_SAY_{k + 1}"]
     out += ["return",
             ":VP_SAY_LOAD",
             "$VP_SAYN = 0",
@@ -242,14 +280,23 @@ def wav_format(path):
     return int(parts[2]), int(parts[4]), int(parts[6].split("-")[0])
 
 
-def plan_voice_slots(audio_dir):
-    """Pick 15 mission audio names: unused ones first, then the fallback group.
+def voice_lines_present(voice_dir=None, ext=".wav"):
+    """(number, name) of every voice line whose voice/<name>.wav (or .mp3) exists."""
+    voice_dir = Path(voice_dir or VOICE_DIR)
+    return [(i, name) for i, name in enumerate(VOICE_LINES, 1)
+            if (voice_dir / f"{name}{ext}").is_file()]
+
+
+def plan_voice_slots(audio_dir, count=15, taken=()):
+    """Pick `count` mission audio names: unused ones first, then the fallback group.
     audio_dir is the game's audio folder, or a list of the file names in it.
+    taken: names already given to other voice lines.
     Returns (names, replaced, ext)."""
     valid = [l.strip() for l in (HERE / "sfx_mission_names.txt").read_text().splitlines()
              if l.strip() and not l.startswith("#")]
     files = ([Path(n) for n in audio_dir] if isinstance(audio_dir, (list, tuple))
              else [f for f in audio_dir.iterdir() if f.is_file()])
+    taken = {n.lower() for n in taken}
     present = {}
     for f in files:
         present[f.stem.lower()] = f
@@ -261,12 +308,13 @@ def plan_voice_slots(audio_dir):
     if not exts:
         raise ValueError("no mission audio files found in the audio folder")
     ext = max(exts, key=exts.get)
-    free = [n for n in valid if n.lower() not in present and len(n) <= 7]
-    names = free[:15]
+    free = [n for n in valid if n.lower() not in present and n.lower() not in taken and len(n) <= 7]
+    names = free[:count]
     replaced = []
-    if len(names) < 15:
-        group = [n for n in valid if n.lower().startswith(FALLBACK_GROUP) and n.lower() in present]
-        need = 15 - len(names)
+    if len(names) < count:
+        group = [n for n in valid if n.lower().startswith(FALLBACK_GROUP) and n.lower() in present
+                 and n.lower() not in taken]
+        need = count - len(names)
         if len(group) < need:
             raise ValueError("not enough audio names to place the voice lines")
         names += group[:need]
@@ -274,13 +322,13 @@ def plan_voice_slots(audio_dir):
     return names, replaced, ext
 
 
-def install_voice(game, names, ext):
-    """Write the 15 voice lines into the audio folder under the chosen names."""
+def install_voice(game, lines, ext):
+    """Write voice lines into the audio folder. lines: (voice line name, audio name) pairs."""
     audio_dir = mk.find(game, "audio")
     # reference format: an existing mission audio file with the same extension
     ref = next((f for f in audio_dir.iterdir() if f.suffix.lower() == ext and f.is_file()), None)
     written = []
-    for line, name in zip(VOICE_LINES, names):
+    for line, name in lines:
         existing = next((f for f in audio_dir.iterdir() if f.stem.lower() == name.lower()), None)
         target = existing if existing else audio_dir / f"{name}{ext}"
         if ext == ".wav":
@@ -329,24 +377,33 @@ def main():
                 fail(f"{rel} is missing. Is {game} the right folder?")
 
     audio_dir = mk.find(game, "audio")
-    voice_on = audio_dir.is_dir() and VOICE_DIR.is_dir()
-    names, replaced, ext = [], [], ".wav"
-    if voice_on and cfg.get("VOICE_NAMES"):
-        # reinstall/update: use the same audio names as last time
-        names = cfg["VOICE_NAMES"].split(",")
-        ext = cfg.get("VOICE_EXT", ".wav")
-    elif voice_on:
+    present = voice_lines_present()            # only lines whose voice/<name>.wav exists
+    voice_on = audio_dir.is_dir() and bool(present)
+    # slots: voice line number -> game audio name. Saved in the config as a list
+    # in line order (an empty entry = that line has no audio name yet).
+    slots = {i: n.strip() for i, n in enumerate(cfg.get("VOICE_NAMES", "").split(","), 1) if n.strip()}
+    ext = cfg.get("VOICE_EXT", ".wav") if slots else ".wav"
+    replaced = []
+    need = [num for num, _ in present if num not in slots]
+    if voice_on and need:
         try:
-            names, replaced, ext = plan_voice_slots(audio_dir)
+            new_names, replaced, plan_ext = plan_voice_slots(audio_dir, len(need), taken=slots.values())
+            if not slots:
+                ext = plan_ext
+            slots.update(zip(need, new_names))
         except ValueError as e:
             say(f"  [WARN] Voice lines skipped: {e}")
-            voice_on = False
+            voice_on = bool(slots)
     if voice_on and replaced:
         say(f"\nThe voice lines need {len(replaced)} existing game audio file(s): "
             + ", ".join(replaced))
         say("Those lines will be replaced by dispatch radio in the mission that uses them.")
-        if input("Type Y and press Enter to continue, or just Enter to install without voice: ").strip().lower() != "y":
-            voice_on = False
+        if input("Type Y and press Enter to continue, or just Enter to leave those lines out: ").strip().lower() != "y":
+            slots = {k: v for k, v in slots.items() if v not in replaced}
+            voice_on = bool(slots)
+    # what gets installed: (number, voice line, audio name)
+    lines = [(num, line, slots[num]) for num, line in present if num in slots] if voice_on else []
+    names = [name for _, _, name in lines]
 
     say("\n[2/6] Backing up")
     ORIGINALS.mkdir(exist_ok=True)
@@ -369,20 +426,24 @@ def main():
     say("\n[4/6] Dispatch voice")
     if voice_on:
         before = {f.name.lower() for f in audio_dir.iterdir()}
-        written = install_voice(game, names, ext)
+        written = install_voice(game, [(line, name) for _, line, name in lines], ext)
         new_files = [f"audio/{w.name}" for w in written if w.name.lower() not in before]
         manifest = HERE / "vcpd_new_files.txt"
         old = set(manifest.read_text().split()) if manifest.exists() else set()
         manifest.write_text("\n".join(sorted(old | set(new_files))) + "\n")
-        cfg["VOICE_NAMES"] = ",".join(names)
+        cfg["VOICE_NAMES"] = ",".join(slots.get(i, "") for i in range(1, max(slots) + 1))
         cfg["VOICE_EXT"] = ext
         save_config(cfg)
         say(f"  {len(written)} voice lines installed in {audio_dir.name} as: {', '.join(names)}")
+        skipped = [line for line in VOICE_LINES if line not in {l for _, l, _ in lines}]
+        if skipped:
+            say(f"  Not installed (no file in the voice folder): {', '.join(skipped)}")
     else:
         say("  Skipped - the mod will show dispatch as text only.")
     (WORK).mkdir(exist_ok=True)
     if voice_on:
-        (WORK / "vcpd_voice.txt").write_text(voice_script(names), encoding="utf-8")
+        (WORK / "vcpd_voice.txt").write_text(voice_script([(num, name) for num, _, name in lines]),
+                                             encoding="utf-8")
     else:
         (WORK / "vcpd_voice.txt").write_text(
             ":VP_SAY\nreturn   // voice not installed\n", encoding="utf-8")
@@ -397,6 +458,7 @@ def main():
             fail(f"Windows won't let me replace {WORK / f}. Close Sanny Builder if it's open, then run again.")
     shutil.copyfile(original_scm, WORK / "original.scm")
     shutil.copyfile(SCRIPT, WORK / "vcpd1984_vc.txt")
+    shutil.copyfile(SHIFT, WORK / "vcpd_shift.txt")
     run_sanny(sanny, "--decompile", WORK / "original.scm", WORK / "decompiled.txt")
     if not (WORK / "decompiled.txt").exists():
         fail("Sanny Builder couldn't decompile main.scm. Open Sanny once, set the mode to GTA Vice City, close it, and try again.")

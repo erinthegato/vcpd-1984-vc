@@ -1,8 +1,9 @@
-# VCPD 1984 for GTA Vice City (Vita) — v0.8
+# VCPD 1984 for GTA Vice City (Vita) — v0.9
 
 A realistic police patrol mod for the Vice City PC game data, played on the Vita.
 You clock in, get a cruiser and a partner, take dispatched calls, run traffic
-stops and felony stops, make arrests, and use an in-car MDT and a radio.
+stops and felony stops, write tickets, make arrests that go to court, and use
+an in-car MDT and a radio.
 
 Everything here edits **your own** Vice City data files on the PC. Nothing from
 the game is included. UMDGen isn't needed: the game data is a plain folder
@@ -30,9 +31,10 @@ new version = unzip over the old folder and double-click `INSTALL.bat` again.
 If Sanny Builder reports an error, the window shows it. Send a screenshot.
 
 ### Dispatch voice
-15 recorded dispatch lines play over the radio (beep, voice, squelch). The
+18 recorded dispatch lines play over the radio (beep, voice, squelch). The
 game can only play audio from its built-in list of names, so the installer
-uses names that have no file in your game. If there aren't enough, it asks
+uses names that have no file in your game. A line whose file is missing from
+the `voice` folder is just skipped (that message shows as text only). If there aren't enough, it asks
 before replacing any game audio (the "bust" set) and you can say no. Turn the
 voice off in the SETTINGS block: `$VP_VOICEON = 0`.
 
@@ -42,12 +44,13 @@ voice off in the SETTINGS block: `$VP_VOICEON = 0`.
 | --- | --- |
 | `INSTALL.bat` / `UNINSTALL.bat` | One-click install and removal |
 | `install.py` | The installer itself |
-| `vcpd1984_vc.txt` | The police mod script (Sanny Builder 4) |
-| `vcpd_text.txt` | All on-screen text (97 keys) |
-| `voice/` | The 15 dispatch voice lines (WAV and MP3) |
+| `vcpd1984_vc.txt` | Settings and the off-duty loop (goes in MAIN; Sanny Builder 4) |
+| `vcpd_shift.txt` | The whole shift: calls, stops, MDT, radio, court (added as a new mission) |
+| `vcpd_text.txt` | All on-screen text (127 keys) |
+| `voice/` | The 18 dispatch voice lines (WAV and MP3) |
 | `vcpd_voice.txt` | Stand-in voice section for manual builds (text only) |
 | `sfx_mission_names.txt` | The game's mission-audio names (from Sanny Builder's library) |
-| `vc_modkit.py` | Tool: check, backup, install, text, IMG files, audio-list |
+| `vc_modkit.py` | Tool: check, backup, install, text, IMG files, audio-list, scm-sizes |
 | `script_lint.py`, `test_*.py` | Checks and tests |
 
 ## Manual install (if you'd rather do it by hand)
@@ -59,14 +62,25 @@ voice off in the SETTINGS block: `$VP_VOICEON = 0`.
 3. **Add the text:**
    `python vc_modkit.py gxt-add C:\vita\gtavc vcpd_text.txt`
    (makes a backup zip first, then checks the new file reads back correctly)
-4. **Add the script in Sanny Builder 4** (edit mode: GTA Vice City):
-   1. Open `gtavc\data\main.scm` (Sanny decompiles it).
-   2. Near the top of the MAIN section there's a list of lines that start scripts
-      (`start_new_script` or `004F: create_thread`). Add one more:
-      `start_new_script @VCPD_START`
-   3. Paste all of `vcpd1984_vc.txt` at the end of the MAIN section,
-      just above the line `//-------------Mission 0---------------`.
-   4. Press **F6** (compile). If Sanny shows an error, see Troubleshooting.
+4. **Add the script in Sanny Builder 4** (edit mode: GTA Vice City). The mod
+   has two parts: a small one in MAIN and the shift as a **new mission** (the
+   game only loads the first 225,512 bytes of MAIN, so the big part can't go
+   there). The example numbers are for the normal game with 97 missions
+   (0–96); use your own if they differ.
+   1. Open `gtavc\data\main.scm` (Sanny decompiles it) and save it as text
+      in the folder with `vcpd1984_vc.txt` and `vcpd_shift.txt`.
+   2. At the top, change `DEFINE MISSIONS 97` to `DEFINE MISSIONS 98`, and
+      under the last line (`DEFINE MISSION 96 AT @COKERUN`) add:
+      `DEFINE MISSION 97 AT @VP_MISSION`
+   3. Near the top of the MAIN section there's a list of lines that start scripts
+      (`start_new_script`). Under the first one add (97 = the new mission's number):
+      `start_new_script @VCPD_START 97`
+   4. Just above the line `//-------------Mission 0---------------` add:
+      `{$INCLUDE vcpd1984_vc.txt}`
+   5. At the very end of the file add these two lines:
+      `//-------------Mission 97---------------` and `{$INCLUDE vcpd_shift.txt}`
+   6. Copy `vcpd_voice.txt` next to it too, then press **F6** (compile).
+      If Sanny shows an error, see Troubleshooting.
 5. **Install the compiled script:**
    `python vc_modkit.py install C:\vita\gtavc path\to\main.scm`
 6. **Copy back to the Vita:** `data/main.scm` and `text/american.gxt`
@@ -84,7 +98,7 @@ flowchart LR
   B --> C[Dispatch call]
   C --> D{What call?}
   D -->|Reckless driver| E[Follow 3 s within 14 m: pull over]
-  E --> F[Walk to window: ticket / check ID / arrest]
+  E --> F[Walk to window: check ID / test / search / ticket / arrest]
   D -->|Stolen car| G[Pursuit: L + Right felony stop]
   D -->|Robbery| H[Foot chase]
   D -->|DUI| E
@@ -101,6 +115,20 @@ flowchart LR
   I --> K
   M --> K
   K --> B
+  B --> P[Radio 10-42: end of shift]
+  P --> Q[Shift report]
+  Q --> R[Court: each arrest is decided]
+```
+
+```mermaid
+flowchart LR
+  A[Arrest] --> B{Reason on record?}
+  B -->|Check found a warrant or stolen plate| S[Strong case: 90% convicted]
+  B -->|Breath test over the limit| S
+  B -->|Search found something| S
+  B -->|None of these, e.g. foot chase| W[Weak case: 45% convicted]
+  S --> C[End of shift: +$75 per conviction]
+  W --> C
 ```
 
 | Button | What it does |
@@ -147,7 +175,9 @@ prisoner in the car).
   have a warrant.
 - 15% of drivers run instead of pulling over.
 - Cops ignore you and your wanted level is locked at 0 while on duty.
-- Missions are blocked while you're on duty. End your shift on the radio (10-42).
+- Your shift is a mission of its own, so story missions are blocked while
+  you're on duty (and you can't clock in during one). End your shift on the
+  radio (10-42).
 
 **Your own stops:** with no call active, press L + Cross in your cruiser to
 stop the car right ahead (lights on, stay behind it to pull it over). On foot,
@@ -158,6 +188,10 @@ About 10% walk off or run.
 
 **Stop menu:** check ID and plate, breath test, ask questions, search,
 ticket, arrest, or let them go with a warning.
+- **Tickets:** pick the offence from a list (Circle = back). Drivers:
+  speeding $100, reckless driving $150, running a red light $75, no insurance
+  $200. People on foot: jaywalking $25, disturbing the peace $50. Your pay is
+  50% of the fine (setting `$VP_TIXSHARE`).
 - Nervous answers (someone with a warrant or carrying something) give you
   probable cause to search.
 - Without probable cause, about 60% agree to a search.
@@ -183,12 +217,20 @@ disable the car:
 When the car is disabled, the driver gives up 60% of the time (+$50) or runs
 on foot.
 
-**Pay:** ticket $50, felony stop $100, arrest $100, booking $150, disabled
-car $50, armed suspect down $100, robbery crew down $300.
+**Court:** at the end of every shift, each arrest goes to court. A **strong
+case** (you ran a check that found a warrant or stolen plate, a breath test
+over the limit, or a search that found something) ends in a conviction 90% of
+the time; a **weak case** (no evidence on record, e.g. an arrest after a foot
+chase) only 45%. Each conviction pays $75. A second box after the shift report
+shows "Court: X convicted, Y dismissed, +$Z". Settings: `$VP_CONVSTRONG`,
+`$VP_CONVWEAK`, `$VP_PAYCONV`. Tip: check ID, test or search before you arrest.
 
-**Tuning:** all the main numbers (call timing, chances, pay, how much damage
-disables a car) are in the SETTINGS block at the top of `vcpd1984_vc.txt`,
-each with a comment. Change them, recompile, and start a new game.
+**Pay:** ticket 50% of the fine, felony stop $100, arrest $100, booking $150, disabled
+car $50, armed suspect down $100, robbery crew down $300, conviction $75.
+
+**Tuning:** all the main numbers (call timing, chances, pay, ticket share,
+court odds, how much damage disables a car) are in the SETTINGS block at the
+top of `vcpd1984_vc.txt`, each with a comment. Change them, recompile, and start a new game.
 
 **Booking prisoners:** once per save, stand at a VCPD station door while on
 duty and press **L + Left** to mark it. After an arrest the suspect walks to
@@ -201,13 +243,20 @@ transport unit takes them instead.
 page 3. Rank and the marked station are saved when you save the game at a
 safehouse (save after your shift — saving is blocked while on duty).
 
-**MDT pages:** 1 current call · 2 last ID/plate/breath check · 3 career rank and arrests.
+**MDT pages:** 1 current call · 2 last ID/plate/breath check · 3 career rank and arrests ·
+4 records for this shift: number of ID/plate checks, warrants found, stolen
+vehicles found, DUIs (over the limit) and contraband finds, plus your last 3
+results as a number read left to right, oldest first (1 Clear, 2 Stolen,
+3 Warrant, 4 DUI, 5 Sober, 6 Contraband - so `135` = Clear, Warrant, Sober).
+Vice City can't put numbers inside the help box, so the numbers show on the
+line at the bottom of the screen.
 **Radio:** 10-8 in service · backup (1 cruiser, 2 officers) · EMS (ambulance) ·
 clear call · new cruiser (if yours is wrecked) · spike strip and roadblock (pursuits only) · 10-42 end shift. One support
 unit at a time.
 
 **Shift report:** going 10-42 shows arrests, tickets, prisoners booked, felony
-stops, shift pay and career arrests.
+stops, shift pay and career arrests, then the court results. If you die or get
+busted on duty, the shift ends and the reports show once you're back on your feet.
 
 The script tracks the siren itself, so use L + Square rather than the game's
 own siren button. If the two get out of step, press L + Square twice.
@@ -219,8 +268,8 @@ Every push runs `.github/workflows/build.yml`:
 | Job | What it does |
 | --- | --- |
 | Checks and tests | Labels and text keys, every command against Sanny Builder's VC library (downloaded fresh), installer and modkit tests |
-| Compile with Sanny Builder | Compiles the mod against a stand-in MAIN (`ci/stub_main.txt`) on a Windows runner, so compile errors show up on GitHub |
-| Package the mod | Builds the release zip (download it from the run's Artifacts). Push a tag like `v0.8` to also make a GitHub Release |
+| Compile with Sanny Builder | Runs the installer's inject step on a stand-in main.scm (`ci/stub_main.txt`), compiles it on a Windows runner (so compile errors show up on GitHub) and checks the shift mission fits the game's 35,000-byte mission space |
+| Package the mod | Builds the release zip (download it from the run's Artifacts). Push a tag like `v0.9` to also make a GitHub Release |
 
 The compile job gets Sanny Builder from your private **erinthegato/Sanny-Build**
 repo. Because that repo is private, the workflow needs a read-only token:
@@ -273,24 +322,50 @@ with a full IMG editor on the PC.
 | Sanny: wrong parameter on a line | Send me the error text and line. Every command was checked against Sanny's library, so it's most likely a variable-type issue |
 | Text shows as a key like `VP_ON` | `gxt-add` wasn't run, or the old `american.gxt` was copied to the Vita |
 | Nothing happens on L + Up | The Vita build maps buttons differently. Change the key numbers in the script (4 = L1, 8 = Up …) |
-| Game crashes at a new game | Restore the backup, then check the paste position (end of MAIN, before Mission 0) |
+| Game crashes at a new game | Restore the backup, then check the manual steps 2–5 (DEFINE lines, start line with the mission number, both INCLUDE lines) |
+| Game crashes when you press L + Up | Check `vc_modkit.py scm-sizes`: the last mission is the shift and must be under 35,000 bytes. Turn on `$VP_DEBUG` and note the last step number |
 | Partner stands still | Opcode 01DF (follow) may differ in your build. Remove the partner-follow block; he still rides with you |
 
-Before compiling, you can run `python script_lint.py vcpd1984_vc.txt vcpd_text.txt`.
+Before compiling, you can run `python script_lint.py vcpd1984_vc.txt vcpd_shift.txt vcpd_text.txt`.
+After compiling, `python vc_modkit.py scm-sizes main.scm` shows how much MAIN
+and mission space is used.
 
 ## Not tested yet
 
 Sanny Builder runs on Windows, so this hasn't been compiled or played yet.
 What has been checked:
-- All 84 commands match Sanny Builder's official Vice City command library
+- All 90 commands match Sanny Builder's official Vice City command library
   (name, number of inputs and outputs, and their order).
-- `script_lint.py`: all 307 labels and 113 text keys match.
+- `script_lint.py`: all 353 labels and 127 text keys match, and the shift
+  mission never jumps into MAIN (or the other way round).
 - Button, ped type and weapon numbers match the library's lists.
-- Deepest chain of nested script calls: 5 (the game allows 6).
+- Deepest chain of nested script calls: 5, counting the mission's own (the game allows 6).
+- The GitHub build compiles it with the real Sanny Builder, and the private
+  build compiles it into your own main.scm and checks the sizes.
 
-Still to confirm on the Vita: the button mapping of your build, and that the
+Still to confirm on the Vita: that the shift starts as a mission (L + Up),
+that dying or getting busted on duty ends it cleanly, the button mapping of
+your build, and that the
 model names `#HMYST`, `#STALLION`, `#MEDIC`, `#ENFORCER`, `#SWAT`, `#POLMAV`
 exist in your `data` files, and that `get_random_car_of_type_in_area` with model -1 picks any car.
+
+## Changes in v0.9
+- **More room:** the shift now runs as its own mission after the game's last
+  one. Only the settings and the off-duty loop stay in MAIN, which the game
+  only loads up to 225,512 bytes, so new features fit again.
+- Dying or getting busted on duty ends the shift cleanly (like any mission).
+- MDT page 4 **Records**: this shift's checks, warrants, stolen cars, DUIs,
+  contraband finds and your last 3 results.
+- **Tickets** with offences and fines; you get a share (`$VP_TIXSHARE`,
+  replaces `$VP_PAYTIX`).
+- **Court** at the end of the shift: strong and weak cases, conviction bonus
+  (`$VP_CONVSTRONG`, `$VP_CONVWEAK`, `$VP_PAYCONV`).
+- 3 new dispatch voice lines: shoplifter, officer needs assistance, roadblock.
+  Missing voice files are skipped instead of stopping the install.
+- Fixed: the shift report showed `~2~`...`~6~` instead of numbers (Vice City
+  only fills in `~1~`).
+- `vc_modkit.py scm-sizes` shows MAIN and mission sizes.
+- **Text changed:** the installer re-adds it automatically. Start a new game.
 
 ## Changes in v0.8
 - Roadblocks: new radio entry during vehicle pursuits (setting `$VP_RBP`).
