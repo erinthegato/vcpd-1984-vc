@@ -90,8 +90,21 @@ jobs:
           Copy-Item vcpd1984_vc.txt, vcpd_voice.txt build/
           $p = Start-Process -FilePath "${{ steps.unzip.outputs.exe }}" -PassThru -WorkingDirectory build `
                -ArgumentList '--no-splash','--game','vc','-o','ShowReport','0','--compile','main.txt','main.scm'
-          if (-not $p.WaitForExit(120000)) {
+          if (-not $p.WaitForExit(45000)) {
+            # still running after 45 s: take a picture of the screen to see what it's waiting for
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
+            New-Item -ItemType Directory -Force diag | Out-Null
+            $bmp.Save("diag/sanny_screen.png")
+            Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object ProcessName, MainWindowTitle | Format-Table | Out-String | Write-Host
+          }
+          if (-not $p.WaitForExit(75000)) {
             Stop-Process -Id $p.Id -Force
+            Get-ChildItem (Split-Path "${{ steps.unzip.outputs.exe }}") -Recurse -Include *.ini,*.log,*.json |
+              Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-5) } |
+              ForEach-Object { New-Item -ItemType Directory -Force diag | Out-Null; Copy-Item $_.FullName diag/ }
             throw "Sanny Builder didn't finish within 2 minutes - it's probably waiting for a window nobody can click on GitHub's server. Compile with INSTALL.bat on your PC instead."
           }
           foreach ($log in @("build/compile.log", (Join-Path (Split-Path "${{ steps.unzip.outputs.exe }}") "compile.log"))) {
@@ -104,6 +117,15 @@ jobs:
           $b = [System.IO.File]::ReadAllBytes("build/main.scm")
           if ($b[0] -ne 2 -or $b[1] -ne 0) { throw "main.scm doesn't look compiled." }
           Write-Host "Compiled OK: $($b.Length) bytes"
+
+      - name: Save what Sanny Builder showed (if it got stuck)
+        if: always() && steps.sanny.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanny-diagnostics
+          path: diag/
+          if-no-files-found: ignore
+          retention-days: 7
 
   package:
     name: Package the mod
