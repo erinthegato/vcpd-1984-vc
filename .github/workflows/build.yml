@@ -89,7 +89,7 @@ jobs:
           Copy-Item ci/stub_main.txt build/main.txt
           Copy-Item vcpd1984_vc.txt, vcpd_voice.txt build/
           $p = Start-Process -FilePath "${{ steps.unzip.outputs.exe }}" -PassThru -WorkingDirectory build `
-               -ArgumentList '--no-splash','--game','vc','-o','ShowReport','0','--compile','main.txt','main.scm'
+               -ArgumentList '--no-splash','--game','vc','-o','Editor::ShowReport','0','--compile','main.txt','main.scm'
           if (-not $p.WaitForExit(45000)) {
             # still running after 45 s: take a picture of the screen to see what it's waiting for
             Add-Type -AssemblyName System.Windows.Forms, System.Drawing

@@ -160,7 +160,7 @@ def voice_script(names):
 
 
 def run_sanny(sanny, *args):
-    cmd = [sanny, "--no-splash", "--game", "vc", "-o", "ShowReport", "0", *map(str, args)]
+    cmd = [sanny, "--no-splash", "--game", "vc", "-o", "Editor::ShowReport", "0", *map(str, args)]
     if Path(sanny).is_dir():
         fail(f"{sanny} is a folder, not sanny.exe. Delete install_config.txt and run again.")
     try:
