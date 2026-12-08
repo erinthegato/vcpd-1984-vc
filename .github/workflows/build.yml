@@ -43,6 +43,8 @@ jobs:
     name: Compile with Sanny Builder
     runs-on: windows-latest
     needs: checks
+    timeout-minutes: 10
+    continue-on-error: true   # experimental: Sanny Builder may want a screen on GitHub's runners
     steps:
       - uses: actions/checkout@v4
 
@@ -86,8 +88,12 @@ jobs:
           New-Item -ItemType Directory -Force build | Out-Null
           Copy-Item ci/stub_main.txt build/main.txt
           Copy-Item vcpd1984_vc.txt, vcpd_voice.txt build/
-          $p = Start-Process -FilePath "${{ steps.unzip.outputs.exe }}" -Wait -PassThru -WorkingDirectory build `
+          $p = Start-Process -FilePath "${{ steps.unzip.outputs.exe }}" -PassThru -WorkingDirectory build `
                -ArgumentList '--no-splash','--game','vc','-o','ShowReport','0','--compile','main.txt','main.scm'
+          if (-not $p.WaitForExit(120000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "Sanny Builder didn't finish within 2 minutes - it's probably waiting for a window nobody can click on GitHub's server. Compile with INSTALL.bat on your PC instead."
+          }
           foreach ($log in @("build/compile.log", (Join-Path (Split-Path "${{ steps.unzip.outputs.exe }}") "compile.log"))) {
             if ((Test-Path $log) -and (Get-Item $log).Length -gt 0) {
               Get-Content $log
